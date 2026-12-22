@@ -1,0 +1,6 @@
+bpy==5.3.1
+OpenEXR
+numpy
+scipy
+scikit-image
+opencv-python-headless
