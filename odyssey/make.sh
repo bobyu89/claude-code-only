@@ -16,5 +16,5 @@ $PY post/compose.py "$W" depth beauty $F
 node threejs/capture.mjs "$W" 0 240 1
 echo $F | tr ' ' '\n' | xargs -P "$(nproc)" -n 20 $PY post/compose.py "$W" final beauty "$W/final"
 $PY post/score.py "$W/score.wav"
-ffmpeg -y -framerate 24 -i "$W/final/%04d.png" -i "$W/score.wav" -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p \
-  -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 256k -shortest -movflags +faststart "$W/odyssey_troy_10s.mp4"
+ffmpeg -y -framerate 24 -i "$W/final/%04d.png" -i "$W/score.wav" -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -vf scale=out_color_matrix=bt709:out_range=tv \
+  -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 256k -af "volume=-1dB,afade=t=out:st=9.7:d=0.3" -shortest -movflags +faststart "$W/odyssey_troy_10s.mp4"
