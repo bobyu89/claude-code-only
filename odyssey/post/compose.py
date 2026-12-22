@@ -146,7 +146,7 @@ def fbm(x, y, seed, octaves=6):
 
 def cloudbank(img, z, fr):
     """Storm wall on the horizon, computed in view angles, plus aerial haze that melts the sea line into it."""
-    if z.max() < 3500:
+    if CAM[fr][1] < 60:                      # still above the city, no open water in frame
         return img
     h, w = z.shape
     tx = L.SENSOR / 2 / L.LENS; ty = tx * h / w
@@ -174,7 +174,14 @@ def cloudbank(img, z, fr):
     hc = np.array([.0095, .0145, .022]) + (moon * .004)[..., None] * np.array([.7, .85, 1]) + (f * .010 * np.exp(-((az - bx) / 10) ** 2))[..., None]
     # far water mirrors the storm wall: darken it with distance and break it up with foreshortened swell
     gx, gy = CAM[fr][0] + d[..., 0] * zz, CAM[fr][1] + d[..., 1] * zz
-    far = np.clip((zz - 140) / 900, 0, 1) ** .7
+    hgt = CAM[fr][2] + d[..., 2] * zz
+    sea = (hgt < 1.6) * (1 - sky[..., 0]) * L.smooth(225, 320, gy)
+    # foam far from the burning city turns from firelight to moonlight; saturated lamp reflections keep their colour
+    lum = img @ np.array([.2126, .7152, .0722])
+    rb = img[..., 0] / np.maximum(img[..., 2], 1e-4)
+    warm = sea * L.smooth(.62, 1.0, rb) * (1 - L.smooth(2.6, 5.0, rb)) * .82
+    img = img * (1 - warm[..., None]) + (lum * warm)[..., None] * np.array([.80, .99, 1.22])
+    far = np.clip((zz - 140) / 900, 0, 1) ** .7 * sea
     sw = fbm(gx * .011 + gy * .002, gy * .030 - t * .12, 12, 5) - .5 + .8 * (fbm(gx * .0016, gy * .0042, 13, 4) - .5)
     img = img * (1 - far * (1 - np.clip(.20 + 1.15 * sw * np.exp(-zz / 5000), .05, .9)))[..., None]
     img = img * (1 + (f * 2.2 * np.exp(-((az - bx) / 5) ** 2) * np.clip((zz - 60) / 500, 0, 1))[..., None] * np.array([.8, .9, 1]))   # flash glittering on the water
