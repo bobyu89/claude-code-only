@@ -71,10 +71,11 @@ def temporal(img, z, fr, load, k=.85):
     return acc / ws[..., None]
 
 
-def motion_blur(img, z, fr, shutter=.34, n=11):
+def motion_blur(img, z, fr, shutter=.34):
     u, v = velocity(z, fr)
     u, v = cv2.blur(u, (5, 5)), cv2.blur(v, (5, 5))
     h, w = z.shape
+    n = int(np.clip(np.percentile(np.hypot(u, v), 98) * shutter * 1.4, 9, 45)) | 1        # about one sample per pixel of travel
     X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
     out = np.zeros_like(img)
     for s in map(float, np.linspace(-.5, .5, n)):
@@ -110,7 +111,7 @@ def film(x):
 
 def grade(img, fr, up=None):
     t = fr / L.FPS
-    img = img * 1.45
+    img = img * (1.45 + .85 * L.smooth(3.4, 4.6, t) - .60 * L.smooth(7.4, 9.0, t))      # open up a little for the dark crossing
     a = film(img)
     lum = (a @ np.array([.2126, .7152, .0722], np.float32))[..., None]
     sh = np.clip(1 - lum * 3.2, 0, 1)
