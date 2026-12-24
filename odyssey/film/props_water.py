@@ -200,3 +200,33 @@ def flow(me, f, t, k=.34):
     if shutter(k):
         a = me.attributes.get('velocity') or me.attributes.new('velocity', 'FLOAT_VECTOR', 'POINT')
         a.data.foreach_set('vector', ((np.asarray(f(t + .5 / cam.FPS)) - np.asarray(f(t - .5 / cam.FPS))) * cam.FPS).astype(np.float32).ravel())
+
+
+# ------------------------------------------------------------------ a rock hits the water
+class burst:
+    """Water thrown up as thousands of white lumps on ballistic paths: a ragged crown with fingers, a torn sheet between them, a column when the crater
+    closes. Real objects, so it has light, height and a shadow. Pair it with water.Splash (foam, ring wave) and a thin puff of mist.
+    radius of the crater, power (m/s of the strongest jets), lean (x, y): share of the speed it keeps from the rock. Call the object with t in pose."""
+
+    def __init__(s, c, x, y, t0, radius=6.0, power=30.0, lean=(0, .22), g=20.0, n=1.0, seed=5):
+        r = np.random.default_rng(seed); s.t0, s.g, s.o = t0, g, np.array([x, y, 0.0]); P, V, R, D = [], [], [], []
+        def jet(k, az, el, v, size, wide, delay=0.0, back=(.25, 1.0), r0=1.0):
+            u = back[0] + (back[1] - back[0]) * r.random(k) ** .8; a, e = az + r.normal(0, wide, k), el + r.normal(0, wide * .7, k); d = np.stack([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e)], 1); q = radius * r0 * r.uniform(.7, 1.05, k)
+            P.append(np.stack([np.cos(a) * q, np.sin(a) * q, 0 * q], 1)); V.append(d * (v * u)[:, None] + np.array([*lean, 0]) * v * u[:, None]); R.append(size * r.lognormal(0, .45, k) * (1.15 - .65 * u)); D.append(delay + .10 * r.random(k))
+        k = lambda q: max(int(q * n), 8)
+        for a in np.cumsum(r.uniform(.4, 1.6, 30)) * 2 * math.pi / 30: f = r.lognormal(-.18, .32); jet(k(230 * f), a, r.uniform(.75, 1.28), power * min(f, 1.25), .27, .045)       # fingers
+        for a in r.uniform(0, 6.3, 60): jet(k(80), a, r.uniform(.5, 1.35), power * r.uniform(.25, .72), .30, .14)                                                                 # sheet
+        jet(k(4200), 0, 1.2, power * .42, .48, 3.0, 0, (.02, 1), .7); jet(k(1500), 0, 1.45, power * .85, .36, 3.0, .42, (.1, 1), .16)                                                 # heart, column
+        s.P, s.V, s.R, s.D = (np.concatenate(q) for q in (P, V, R, D)); m = len(s.R); s.R = np.minimum(s.R, 1.0)
+        f = (1 + 5 ** .5) / 2; ico = np.array([(-1, f, 0), (1, f, 0), (-1, -f, 0), (1, -f, 0), (0, -1, f), (0, 1, f), (0, -1, -f), (0, 1, -f), (f, 0, -1), (f, 0, 1), (-f, 0, -1), (-f, 0, 1)]) / math.hypot(1, f)
+        F = np.array([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)])
+        s.S = ico[None] * r.uniform(.55, 1.35, (m, 12, 1)); q = K.Mat('white water'); q.b.inputs['Specular IOR Level'].default_value = .3; mt = q.done((.86, .90, .91), .5); b = q.n('BsdfTranslucent'); b.inputs[0].default_value = (.80, .87, .88, 1); mx = q.n('MixShader'); mx.inputs[0].default_value = .5
+        q.link(q.b.outputs[0], mx.inputs[1]); q.link(b.outputs[0], mx.inputs[2]); q.link(mx.outputs[0], q.out.inputs[0])
+        s.me = K.mesh('white water', (np.zeros((m * 12, 3)), [tuple(map(int, t_)) for t_ in (F[None] + 12 * np.arange(m)[:, None, None]).reshape(-1, 3)]), [mt], True); s.ob = K.obj('white water', s.me, c)
+
+    def __call__(s, t):
+        a = t - s.t0; s.ob.hide_render = not -.01 < a < 6
+        if s.ob.hide_render: return
+        u = np.maximum(a - s.D, 0)[:, None]; k = .32; e = (1 - np.exp(-k * u)) / k; v = s.V * np.exp(-k * u) - np.array([0, 0, s.g]) * u; p = s.o + s.P + s.V * e - np.array([0, 0, s.g / 2]) * u * u        # drag, gravity
+        w = np.linalg.norm(v, axis=1)[:, None]; d = v / np.maximum(w, 1e-3); size = s.R[:, None] * (.55 + .75 * np.minimum(u / .25, 1)) * np.exp(-.40 * u) * (u > 0) * (p[:, 2:] > -.4)       # torn smaller as it flies
+        X = s.S * size[:, None]; X = X + d[:, None] * ((X @ d[..., None]) * np.minimum(w * .020 / np.maximum(size, .05), 3.5)[:, None]); K.move(s.me, (p[:, None] + X).reshape(-1, 3))                 # drawn out along the path, as a shutter would

@@ -6,6 +6,7 @@
 
 Stages: textures -> render -> composite -> MP4. Ctrl+C stops at once; the same command carries on where it stopped.
 WORK (default film/work/<segment>) must hold what make.sh prepared: vol/, sparks/, heat.txt, dolphin.png; score.wav if there is one.
+A segment may need a picture from the one before it (NEEDS, segment 2: bridge.png): rendering starts without it, the composite does not.
 """
 import argparse, glob, os, re, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -73,10 +74,14 @@ def render():
     fail('2/4 render', tail)
 
 
+def lacking(): return [f'{path(q)} is missing: frames {a} to {b - 1} are made from it (see the head of {os.path.basename(M.__file__)})' for q, (a, b) in M.NEEDS.items() if a < F1 and b > F0 and not os.path.exists(path(q))]
+
+
 def composite():
+    if lacking() and not A.no_data: fail('3/4 composite', '\n'.join(lacking()) + '\nPut it there and start the same command again: the render is kept.')
     age = lambda *p: os.path.getmtime(path(*p)) if os.path.exists(path(*p)) else 0            # redo a frame when anything it is made of is newer
     code = max(os.path.getmtime(f) for f in (os.path.join(HERE, 'post.py'), M.__file__))
-    need = lambda f: max([max(age(TAG, f'{j:04d}.exr') for j in (i - 1, i, i + 1)) for i, _ in C.mix(f)] + [max(age('vol', f'{i:04d}.exr'), age('sparks', f'{i:04d}.jpg')) for i, _ in C.mix(f)] + [code])
+    need = lambda f: max([max(age(TAG, f'{j:04d}.exr') for j in (i - 1, i, i + 1)) for i, _ in C.mix(f)] + [max(age('vol', f'{i:04d}.exr'), age('sparks', f'{i:04d}.jpg')) for i, _ in C.mix(f)] + [age(q) for q, (a, b) in M.NEEDS.items() if a <= f < b] + [code])
     todo = [f for f in range(F0, F1) if age(FINAL, f'{f:04d}.png') < need(f)]
     if not todo: return
     n = min(6, max(1, (os.cpu_count() or 2) // 2), len(todo)); say(f'3/4 composite: {len(todo)} frames in {n} processes')
@@ -93,6 +98,7 @@ def main():
     if sys.platform == 'win32':
         import ctypes; ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)             # keep Windows awake while this process lives
     t0 = time.time(); say(f'=== {time.strftime("%Y-%m-%d %H:%M:%S")}  {NAME}  Blender {bpy.app.version_string}  {sys.platform}  {os.cpu_count()} threads  {"preview" if A.preview else "full quality"}')
+    for q in lacking(): say('NOTE', q)
     sys.path.insert(0, os.path.join(HERE, '..')); stage('1/4 textures', '../fetch_assets.py', ASSETS, *seg.assets(M))
     render(); composite(); wav = ['--wav', path('score.wav')] if os.path.exists(path('score.wav')) and not A.frames else []
     stage('4/4 video', 'join.py', MP4, path(FINAL), '--frames', f'{F0}:{F1}', *wav); say(f'DONE in {hms(time.time() - t0)}: {MP4}')

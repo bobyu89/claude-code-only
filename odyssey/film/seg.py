@@ -3,7 +3,7 @@ import importlib, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cam
 
-DEFAULT = dict(BOLTS=[], GRADE={}, GRADES={}, FADES=[], TEXTURES=[], SKIES=['kloppenheim_07_puresky'], volumes=None, sparks=None, overlay=None, WORK='')
+DEFAULT = dict(BOLTS=[], GRADE={}, GRADES={}, FADES=[], TEXTURES=[], SKIES=['kloppenheim_07_puresky'], volumes=None, sparks=None, overlay=None, WORK='', NEEDS={})                                                        # NEEDS: {file in WORK: (first, last + 1) frames of the segment that are made from it}
 
 
 def name(a): return f'seg{a}' if str(a).isdigit() else os.path.splitext(os.path.basename(str(a)))[0]

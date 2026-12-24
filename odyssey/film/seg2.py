@@ -1,7 +1,7 @@
 """Segment 2, 10 to 20 s: the flower and the eye (BIBLE section 6).
 
     f0-7      bridge: the finished last frame of segment 1, pushed in, one more bolt, up to white.  No render.
-              Copy segment 1's work/final/0239.png to WORK/bridge.png (any size). Without that file the bridge is only the flash.
+              Copy segment 1's work/final/0239.png to WORK/bridge.png (any size). run.py renders without it but stops before the composite.
     f8-87     shot 0, 2A: twelve ships moored as a flower round a bank of lotus
     f88-159   shot 1, 2B: the Cyclops' eye (all of it in props_beings.cyclops)
     f160-239  shot 2, 2C: his shadow on the shoal, two rocks
@@ -16,17 +16,17 @@ from land import noise
 
 F = 24.0
 keys = lambda *q: [(k[0] / F, *k[1:]) for k in q]
-SHOTS = [Shot(8 / F, 88 / F, keys((8, 0, 0, 150, 0, -20), (34, 0, 0, 124, 0, -9), (52, 0, 0, 86, 0, -2), (70, 0, 0, 44, 0, 3), (87, 0, 0, 24, 0, 6)), ease=4),
-         Shot(88 / F, 160 / F, keys((88, -15, -4, 7.6, 0, 14), (108, -9, -2.5, 16, 0, 8), (122, -2, -.5, 19, 0, 3), (138, 0, 0, 10.5, 0, 0), (150, 0, 0, 6.2, 0, -3), (159, 0, 0, 4.8, 0, -5)), ease=4),
-         Shot(160 / F, 240 / F, keys((160, 0, 78, 205, 0, 0), (184, 0, 78, 202, 0, 0), (200, 2, 80, 196, 0, 1), (218, 2, 78, 172, 0, 2), (239, 1, 70, 140, 0, 3)), ease=4, shake=[(196.5 / F, .5, 7)])]
-SKIES = ['kloppenheim_07_puresky', 'wasteland_clouds_puresky']
+SHOTS = [Shot(8 / F, 88 / F, keys((8, 0, 0, 150, 0, -20), (30, 0, -1, 133, 0, -10.5), (46, 0, -1.4, 123, 0, -4), (58, 0, -1, 92, 0, 0), (72, 0, 0, 47, 0, 3.5), (87, 0, 0, 24, 0, 6)), ease=4),
+         Shot(88 / F, 160 / F, keys((88, -15, -4, 7.6, 0, 14), (106, -10.8, .3, 14.6, 0, 8), (122, -4, 3.3, 16.8, 0, 3), (134, -.8, 1.9, 11.8, 0, 1), (143, 0, .2, 8.0, 0, -1), (150, 0, 0, 6.2, 0, -3), (159, 0, 0, 4.8, 0, -5)), ease=4),
+         Shot(160 / F, 240 / F, keys((160, 0, 62, 205, 0, 0), (184, 0, 62, 202, 0, 0), (200, 2, 66, 195, 0, 1), (218, 2, 76, 170, 0, 2), (239, 1, 98.5, 140, 0, 3)), ease=4, shake=[(196.5 / F, .5, 7)])]
+SKIES, NEEDS = ['kloppenheim_07_puresky', 'wasteland_clouds_puresky'], {'bridge.png': (0, 8)}
 key = B.key                                                   # smooth steps through (frame, value) pairs
 
-# ------------------------------------------------------------------ 2A: bank of lotus at the origin, bows at r = 14, the flagship at the bottom
+# ------------------------------------------------------------------ 2A: bank of lotus at the origin, bows at r = 14, the flagship at the bottom, run up on the sand
 BANK, HEART = 13.0, 4.2
 FLOWER = []
 for i in range(12):
-    a = math.radians(30 * i); s = 1.16 if i == 9 else 1.0; r_ = 14 + 16.2 * s; yaw = 30 * i + 90 + 3 * math.sin(i * 2.4 + 1) * (i != 9)
+    a = math.radians(30 * i); s = 1.16 if i == 9 else 1.0; r_ = (11 if i == 9 else 14) + 16.2 * s; yaw = 30 * i + 90 + 3 * math.sin(i * 2.4 + 1) * (i != 9)
     FLOWER.append(Track(run=(r_ * math.cos(a), r_ * math.sin(a), yaw, 0), yaw=yaw, s_=s, seed=30 + i, phase=.452))
 DRAG = np.array([-5.4, 3.7]), np.array([-.906, .423]), 1.15     # the one who is awake: start at f8, direction, m/s
 
@@ -38,42 +38,71 @@ def lap(X, Y, t):
 
 SEA_A = water.Sea(rms=.03, caps=.02, tracks=FLOWER, extra=lap)
 
-# ------------------------------------------------------------------ 2C: cliff south of y = 0 (never seen, only its shadow), giant on it, shoal to the north
-HIT = 196 / F, (6.0, 125.0); LET1, TAKE, LET2 = 181, 205, 212
-FLAG = Track([(160 / F, 6, 88), (196 / F, 6, 95.5), (203 / F, 6.0, 94.2), (225 / F, 5.4, 86.5), (240 / F, 5.2, 84.8)], s_=1.16, seed=1, phase=.452, yaw=lambda t: -2 + 9 * float(smooth(196 / F, 222 / F, t)))
-AWAY = [Track(run=(x - .42 * 160 / F * 5, y - .9 * 160 / F * 5, -25, 5), seed=q) for x, y, q in ((92, 168, 3), (113, 163, 6), (134, 169, 8))]     # three of the fleet leave at the top right
-CLIFF = land.Land((-210, -70, 210, 30), lambda X, Y: 1.0 - Y + 3.2 * noise(X, Y, 34, 3, 4) + 5 * smooth(40, 110, np.abs(X)) * noise(X, Y, 80, 9, 2), res=1.0, seed=4, beach=0, cliff=25,
-                  shape=lambda X, Y, D, z: np.where(D > 0, (25 + 1.6 * noise(X, Y, 45, 6, 3) + 1.3 * noise(X, Y, 9, 7, 4)) * smooth(-.5, 3.4, D + 1.2 * noise(X, Y, 6, 8, 3)), z)).scatter_rocks(46, (.7, 3.2), (-9, 1))
+# ------------------------------------------------------------------ 2C: a sunlit strip of cliff at the lower edge, the giant on it (only his shadow is seen), clear shoal to the north
+HIT = 196 / F, (11.0, 123.0); LET1, TAKE, LET2, END = 180, 200, 214, 239; RIM, FOOT, STONE = 14.0, (-13.0, -12.0), (-43.0, -9.0, 19.5)       # frames of both throws; cliff height, where he stands, where the second crag lies
+tan33 = math.tan(math.radians(33))
+
+
+class Thrown(Track):
+    def state(s, t): x, y, a, v = super().state(t); return x, y, a, min(v, 5 - 4.55 * float(smooth(HIT[0] - .05, HIT[0] + .35, t)))           # driven backwards she draws no bow wave and no puddles
+
+
+FLAG = Thrown([(160 / F, 9, 76), (196 / F, 9, 83.5), (203 / F, 8.8, 82.2), (225 / F, 6.6, 76.0), (240 / F, 6, 75.4)], s_=1.16, seed=1, phase=.452, yaw=lambda t: -2 + 13 * float(smooth(196 / F, 222 / F, t)))
+AWAY = [Track(run=(x, y - 160 / F * 5.5, -3, 5.5), seed=q) for x, y, q in ((105, 118, 3), (121, 104, 6), (136, 123, 8))]     # three of the fleet flee at the top right, wakes outside the last frame
+CLIFF = land.Land((-210, -70, 210, 40), lambda X, Y: 5.5 - Y + 4.2 * noise(X, Y, 34, 3, 4) + 9 * smooth(35, 110, np.abs(X)) * noise(X, Y, 80, 9, 2), res=.5, seed=4, beach=0, cliff=RIM,
+                  shape=lambda X, Y, D, z: (lambda q: np.where(D > 0, q, np.maximum(z, q)))(-8 + (RIM + 8 + 1.4 * noise(X, Y, 45, 6, 3) + 1.0 * noise(X, Y, 9, 7, 4)) * (.42 * smooth(-2.2, 1.8, D + 1.3 * noise(X, Y, 7, 8, 4)) + .58 * smooth(1.8, 5.4, D + 1.8 * noise(X, Y, 11, 18, 4))))).scatter_rocks(70, (.6, 3.4), (-11, 2))
 
 
 class Fading(water.Splash):
-    def add(s, X, Y, t): k = 1 - float(smooth(225 / F, 238 / F, t)); z, f = super().add(X, Y, t); return z * k, f * k              # gone before the join: nothing but water round the last crag
+    """Torn foam instead of a disc, spreading and drifting; gone before the join."""
+    def add(s, X, Y, t):
+        a = t - s.t; n = noise(X, Y, 9, 71, 4); m = noise(X, Y, 2.6, 72, 3); r = 1 + .30 * n + .10 * m; z, f = super().add(s.x + (X - s.x) * r, s.y + (Y - s.y - 1.5 * a) * r, t); return z, f * np.clip(1.1 + .8 * n + .5 * m, .3, 1.7) * (1 - .8 * float(smooth(226 / F, 238 / F, t)))
 
 
-SPLASH = Fading(*HIT[1], HIT[0], 5.2)
-SEA_C = water.Sea(rms=.12, caps=.05, tracks=[FLAG, *AWAY], lands=[CLIFF], splashes=[SPLASH], surf=.55)
+SPLASH = Fading(*HIT[1], HIT[0], 6.4)
+SEA_C = water.Sea(rms=.10, caps=.03, tracks=[FLAG, *AWAY], lands=[CLIFF], splashes=[SPLASH], surf=.9, trail=26)
+
+
+def shoal_bed(land_):
+    """Pale sand 2 to 4 m down, bars and channels turned against the axes so that no grid shows."""
+    import props_water as W
+    base = W.sand(2.6, 0, 78, land=land_)
+    def f(X, Y):
+        u, v = .82 * X + .57 * Y, -.57 * X + .82 * Y; z = 1.4 * noise(u, v * 1.6, 64, 31, 4) + .55 * noise(u + 40, v * 1.4, 23, 32, 4) + .22 * noise(u, v * 2.2, 6.5, 33, 3); return base(X, Y) - 5 * smooth(-1, 2, land_.dist(np.clip(X, land_.x0, land_.x[-1]), np.clip(Y, land_.y0, land_.y[-1]))) + np.minimum(z - .7 * smooth(70, 150, np.abs(X)), 1.5) * smooth(9, 26, Y)
+    return f
 
 
 def pose(t):
-    """The shepherd: holds the crag up, leans back, throws, stoops for another, lifts it, throws at us."""
-    f = t * F
-    if f < 176: return {'lift': 1.0}
-    if f < LET1: k = float(smooth(177, LET1, f)); return {'lift': 1 - k, 'throw': k + 1e-3}
-    if f < TAKE: k = float(smooth(190, TAKE, f)); return {'throw': 1 - k + 1e-3, 'stoop': k + 1e-3}
-    if f < LET2: k = float(smooth(TAKE, LET2 - 1, f)); return {'stoop': 1 - k + 1e-3, 'lift': k + 1e-3}
-    k, q = float(smooth(LET2, LET2 + 5, f)), float(smooth(225, 238, f)); return {'lift': 1 - k + 1e-3, 'throw': k * (1 - q) + 1e-3, 'stoop': k * q + 1e-3}
+    """The shepherd: holds the crag up, flings it, reaches down for another, heaves it up, flings it at us and staggers back."""
+    f = t * F; mix = lambda a, b, u: {a: 1 - u + 1e-3, b: u + 1e-3}; s = lambda a, b: float(smooth(a, b, f))
+    if f < 177: return mix('crouch', 'lift', .72 + .28 * s(158, 173))
+    if f < LET1: return mix('lift', 'crouch', .13 * s(176, 179.5))
+    if f < 186: return mix('lift', 'fling', s(LET1 - .5, LET1 + 3.5))
+    if f < TAKE: return mix('fling', 'reach', s(186, 197))
+    if f < 206: return mix('reach', 'heave', s(TAKE, 206))
+    if f < LET2: return mix('heave', 'lift', s(206, 211.5))
+    if f < 222: return mix('lift', 'fling', s(LET2 - .5, LET2 + 3.5))
+    return mix('fling', 'crouch', s(222, 234))
 
 
-def rock1(t, start):
-    """Flight from his hands to the water ahead of the bow, then settled on the bottom."""
-    T0 = LET1 / F; u = np.clip((t - T0) / (HIT[0] - T0), 0, 1); e = np.array([*HIT[1], 0.0]); p = start + (e - start) * u; p[2] = start[2] * (1 - u) + 30 * u * (1 - u)
-    if t > HIT[0]: q = t - HIT[0]; p = np.array([HIT[1][0], HIT[1][1] + 1.5 * (1 - math.exp(-4 * q)), -4.6 * (1 - math.exp(-7 * q)) - 4.2 * float(smooth(1.0, 1.7, q))])
-    return p
+def stand(t): return (*FOOT[:1], FOOT[1] - 36 * float(smooth(225, 238, t * F)), RIM + .3)
 
 
-def rock2(t, start):
+def hold(t):
+    """Where the crag is while he has it: between his hands, a little above; before that on the ground beside him."""
+    j = B.skeleton(pose(t)); q = (j['handR'] + j['handL']) / 2 * 55 * (1.3, 1, 1) + stand(t) + (0, 0, 4.2); f = t * F
+    return q if f < LET1 or f > 206 else np.array(STONE) + (q - STONE) * float(smooth(TAKE + 1, 206, f))
+
+
+def rock1(t):
+    """Flight from his hands to the water ahead of the bow, wide of the ship, then gone."""
+    a = hold(LET1 / F - 1e-4); b = np.array([*HIT[1], 0.0]); u = float(np.clip((t - LET1 / F) / (HIT[0] - LET1 / F), 0, 1.15)); u = 1 - (1 - u) ** 1.25 if u < 1 else 1 + (u - 1) * .6
+    return np.array([a[0] + (b[0] - a[0]) * u ** 2.6, a[1] + (b[1] - a[1]) * u, a[2] * (1 - u) + 34 * u * (1 - u)])
+
+
+def rock2(t):
     """Up from the lower edge into the lens; slows as it nears the top of its arc, so that it fills the last frame, centred."""
-    u = float(np.clip((t * F - LET2) / (239 - LET2), 0, 1.06)); g = 1 - abs(1 - u) ** 1.75 * np.sign(1 - u); return start * (1 - g) + np.array([1.13, 70.05, 113.0]) * g
+    a = hold(LET2 / F); u = float(np.clip((t * F - LET2) / (END - LET2), 0, 1.06)); g = 1 - abs(1 - u) ** 1.75 * np.sign(1 - u); return a * (1 - g) + np.array([1.13, SHOTS[2].view(min(t * F, END))[1], 113.0]) * g          # y: straight below the camera at the end
 
 
 # ------------------------------------------------------------------ building blocks
@@ -87,21 +116,22 @@ def noise3(p, size, seed, octaves=4):
     return o * .75
 
 
-def boulder(K, name, seed, mt, level=6):
-    """Broken block of radius 1, nearly round: a ball cut by planes, then weathered."""
+def boulder(K, name, seed, mt, level=6, planes=26, cut=(.74, .97)):
+    """Broken block of radius about 1: a ball split along planes, chipped, cracked, then weathered."""
     import bmesh, bpy
     b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=level, radius=1); me = bpy.data.meshes.new(name); b.to_mesh(me); b.free()
-    v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); r = np.random.default_rng(seed)
-    n = r.normal(0, 1, (34, 3)); n /= np.linalg.norm(n, axis=1)[:, None]; h = r.uniform(.875, .99, 34); c = np.maximum(v @ n.T, 1e-3); R = 1.02 + .05 * noise3(v, .8, seed + 1)
-    cut = h / c; R = np.minimum(R, -np.log(np.exp(-cut * 30).sum(1)) / 30 + .035); q = noise3(v, .33, seed + 2, 5); crack = 1 - np.minimum(np.abs(noise3(v, .5, seed + 3, 4)) * 5, 1)
-    R = R + .022 * q - .030 * crack ** 2 + .008 * noise3(v, .06, seed + 4, 3); K.move(me, v * R[:, None]); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.materials.append(mt); return me
+    v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); r = np.random.default_rng(seed); warp = v + .10 * np.stack([noise3(v, .45, seed + 20 + i, 3) for i in range(3)], 1)
+    def split(n, lo, hi, k): d = r.normal(0, 1, (n, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; q = r.uniform(lo, hi, n) / np.maximum(warp @ d.T, 1e-3); return -np.log(np.exp(-np.minimum(q, 3) * k).sum(1)) / k
+    R = np.minimum(split(planes, *cut, 60) + .03, split(90, .90, 1.02, 90) + .02); q = noise3(v, .33, seed + 2, 5); crack = 1 - np.minimum(np.abs(noise3(v, .6, seed + 3, 4)) * 7, 1); chip = np.maximum(noise3(v, .20, seed + 5, 3) - .35, 0)
+    R = np.minimum(R, 1.06) + .030 * q - .050 * crack ** 2 - .05 * chip + .012 * noise3(v, .06, seed + 4, 3); K.move(me, v * R[:, None]); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); K.attr(me, crack=crack); me.materials.append(mt); return me
 
 
 def rock_mat(K, metres=1.0):
-    """Brown-black rock with earth in its cracks (colour of the join: .030, .022, .016). metres: size of the object."""
-    m = K.Mat('dark crag'); p = m.objco(); k = 1 / metres; a = m.n('RGBToBW'); m.link(m.mix(.55, m.tex('aerial_rocks_02', 'Diffuse', p, 1.5 * k), m.tex('aerial_rocks_02', 'Diffuse', p, .52 * k)), a.inputs[0]); g = m.math('POWER', m.mul(a.outputs[0], 3.6), 2.0)
-    c = m.mix(m.ramp(m.noise(p, 2.4, 7, .65), .35, .68), (.021, .0155, .0115), (.043, .032, .024)); c = m.mix(1.0, c, m.mix(m.math('MINIMUM', g, 1.0), (.35, .35, .35), (1.45, 1.42, 1.38)), 'MULTIPLY')
-    e = m.ramp(m.noise(p, 1.7, 6, .7), .55, .66); c = m.mix(m.mul(e, .7), c, (.050, .031, .017)); m.bump(m.add(m.tex('aerial_rocks_02', 'Displacement', p, 1.5 * k), m.mul(m.tex('aerial_rocks_02', 'Displacement', p, .52 * k), .5), m.mul(m.noise(p, 14, 7, .7), .4)), 1.0, .07); return m.done(c, .88)
+    """Brown crag, pale where it was broken, earth in its cracks. The join wants its shaded side near (.030, .022, .016). metres: size of the object."""
+    m = K.Mat('dark crag'); p = m.objco(); k = 1 / metres; a = m.n('RGBToBW'); m.link(m.mix(.5, m.tex('aerial_rocks_02', 'Diffuse', p, 1.1 * k), m.tex('aerial_rocks_02', 'Diffuse', p, .37 * k)), a.inputs[0]); g = m.math('POWER', m.mul(a.outputs[0], 3.6), 1.6)
+    c = m.mix(m.ramp(m.noise(p, 1.9, 7, .65), .35, .68), (.060, .040, .026), (.135, .092, .060)); c = m.mix(1.0, c, m.mix(m.math('MINIMUM', g, 1.0), (.45, .43, .40), (1.5, 1.45, 1.4)), 'MULTIPLY')
+    e = m.ramp(m.noise(p, 1.3, 6, .7), .55, .66); c = m.mix(m.mul(e, .7), c, (.060, .034, .018)); c = m.mix(m.mul(m.ramp(m.at('crack'), .15, .8), .8), c, (.020, .013, .009))
+    m.bump(m.add(m.tex('aerial_rocks_02', 'Displacement', p, 1.1 * k), m.mul(m.tex('aerial_rocks_02', 'Displacement', p, .37 * k), .5), m.mul(m.noise(p, 11, 8, .72), .7)), 1.0, .06); return m.done(c, .88)
 
 
 def lotus(K):
@@ -133,23 +163,34 @@ def lotus(K):
     return out[:4], out[4:], pads
 
 
-def sleeper(m, kind, r, s=1.12):
-    """A man asleep on the ground, head towards +Y, z = 0 below him: on his back, on his side, face down."""
-    j = lambda q=.05: r.uniform(-q, q); w = [-1, 1]; b = r.random() < .5
-    if kind == 0:
-        up = [r.random() < .35 for _ in w]; hands = [(q * r.uniform(.55, .85), .75 + j(.2), .07) if u else (q * r.uniform(.30, .62), -.05 + j(.25), .08) for q, u in zip(w, up)]; bend = r.integers(0, 3)
-        knees = [(q * (.17 + .14 * (bend == i)), -.42 + .04 * (bend == i), .13 + .28 * (bend == i)) for i, q in enumerate(w)]; feet = [(q * .18 + j(), -.84 + .26 * (bend == i), .07) for i, q in enumerate(w)]
-        return P.man(m, np.array([0, 0, .15]) * s, np.array([j(), .42, .16]) * s, np.array([j(.07), .78, .17]) * s, np.array(hands) * s, np.array(knees) * s, np.array(feet) * s, elbow=(0, 0, -.02), bare=b, s=s)
-    q = 1 if r.random() < .5 else -1                          # curled up on one side
-    return P.man(m, np.array([0, 0, .18]) * s, np.array([q * .10, .40, .20]) * s, np.array([q * .20, .73, .17]) * s, np.array([(q * .50, .52 + j(), .08), (q * .46, .40 + j(), .20)]) * s, np.array([(q * .42, -.10 + j(), .10), (q * .36, -.18 + j(), .26)]) * s, np.array([(q * .12, -.50, .07), (q * .02, -.56, .18)]) * s, elbow=(0, 0, 0), bare=b, s=s)
+def fused(K, V, F_, voxel, soft=3):
+    """Overlapping parts melted into one skin: vertices, faces."""
+    import bpy
+    me = K.mesh('melt', (V, F_), [], True); o = K.obj('melt', me, K.S.collection); m = o.modifiers.new('fuse', 'REMESH'); m.mode, m.voxel_size = 'VOXEL', voxel; m = o.modifiers.new('soft', 'SMOOTH'); m.factor, m.iterations = .5, soft
+    q = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = np.empty(len(q.vertices) * 3, np.float32); q.vertices.foreach_get('co', v); f = [tuple(p.vertices) for p in q.polygons]; o.to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.meshes.remove(me); return v.reshape(-1, 3), f
 
 
-def dragging(t):
-    """The one who is awake walks backwards towards +Y and pulls a sleeper by the wrists: same mesh at any time."""
-    m = P.Build(np.random.default_rng(6)); u = t * 1.15 / 1.0 * math.pi; st, s = math.sin(u), 1.12; b = .03 * math.sin(2 * u)
-    foot = lambda x, k: ((x, .16 + .30 * k, .05 + .10 * max(0, math.cos(u) * (1 if x > 0 else -1))),); knee = lambda x, k: ((x, -.06 + .16 * k, .50),)
-    P.man(m, np.array([0, .02, .86]) * s, np.array([0, .26 + b, 1.18]) * s, np.array([0, .30 + b, 1.52]) * s, np.array([(-.13, -.46, .66), (.13, -.46, .66)]) * s, np.array(knee(-.13, -st) + knee(.13, st)) * s, np.array(foot(-.14, -st) + foot(.14, st)) * s, tone=.02, s=s)
-    P.man(m, np.array([0, -1.66, .16]) * s, np.array([.02, -1.24, .27]) * s, np.array([.05 + b, -.92, .24]) * s, np.array([(-.13, -.50, .62), (.13, -.50, .62)]) * s, np.array([(-.14, -2.08, .14), (.16, -2.10, .18)]) * s, np.array([(-.18, -2.50, .07), (.22, -2.48, .07)]) * s, elbow=(0, 0, .02), bare=True, s=s); return m
+def sleeper(K, kind, r, lifted=False, h=1.86):
+    """A man asleep on the ground, head towards +Y, lowest point at z = 0. kind: 0 on his back, 1 curled on one side, 2 face down. lifted: arms held up beyond his head."""
+    j = lambda q=.12: r.uniform(-q, q); w = lambda: math.radians(r.uniform(18, 62)); d = lambda a, y=-.08: (math.sin(a), y, -math.cos(a)); up = lambda: math.radians(r.uniform(105, 165)); q = {}
+    for k in ('', 'l'): a = up() if r.random() < .40 else w(); q[k + 'arm'] = d(a); q[k + 'fore'] = d(a + r.uniform(-.2, 1.5) * (1 if a < 1.6 else .8), .02); q[k + 'thigh'] = (.16 + abs(j(.18)), .06, -1); q[k + 'shin'] = (.06 + j(.10), -.04, -1)
+    if kind != 1 and r.random() < .6: q['thigh'], q['shin'] = (.75, .10, -.75), (-.45, -.02, -.9)                             # one knee drawn out sideways
+    if kind == 1: q.update(thigh=(.05, .95, -.45), shin=(0, -.55, -.85), lthigh=(.05, .70, -.75), lshin=(0, -.55, -.85), arm=(-.05, .85, -.25), fore=(-.1, .30, .9), larm=(.05, .75, .15), lfore=(-.3, .45, .7))
+    if lifted: q.update(arm=(.05, .62, .78), fore=(-.15, .62, .78), larm=(.05, .62, .78), lfore=(-.15, .62, .78), thigh=(.14, 0, -1), lthigh=(.10, 0, -1), shin=(.08, 0, -1), lshin=(-.02, 0, -1))
+    J = B.skeleton(dict(q, spine=(j(.08), .16 if kind == 1 else 0, 1), head=(j(.5), .25 * (kind == 1), .9), twist=j(9))); hip = J['hip']; rt, fw, S = J['axes']; V, F_ = B.body(J, 1.06, .8); m = P.Build(r); tone, skin = r.random(), r.uniform(.2, .8)
+    mm = lambda v: (np.asarray(v) - hip) * h; e = r.random() * 6.3; a = np.arange(26) / 26 * 2 * math.pi; rows = [(-.20, .125, .070), (-.12, .122, .078), (-.03, .114, .082), (.06, .100, .078), (.15, .114, .086), (.24, .130, .086), (.275, .098, .066)]; T = []                         # tunic from the shoulders to the knee
+    legs = (J['kneeR'] + J['kneeL']) / 2 - hip; legs = legs / np.linalg.norm(legs); lean = abs(J['kneeR'] - J['kneeL'])[0] * .30
+    for z, rx, ry in rows: c = (S * z if z > 0 else -legs * z); k = 1 + .05 * np.sin(5 * a + e + 9 * z) + .04 * np.sin(9 * a - e); T.append(c + rt * (np.cos(a) * k * (rx + lean * (z < -.05)))[:, None] + fw * (np.sin(a) * k * ry)[:, None])
+    v, f = fused(K, mm(V), F_, .020); m.add(v, f, P.SKIN, skin)
+    if r.random() < .8: m.add(np.concatenate(T) * h, [(26 * i + k, 26 * i + (k + 1) % 26, 26 * i + 26 + (k + 1) % 26, 26 * i + 26 + k) for i in range(6) for k in range(26)], P.TUNIC, tone)
+    else: n = 3; m.add(np.concatenate(T[:n + 1]) * h, [(26 * i + k, 26 * i + (k + 1) % 26, 26 * i + 26 + (k + 1) % 26, 26 * i + 26 + k) for i in range(n) for k in range(26)], P.TUNIC, tone)
+    hd = J['head'] - J['neck']; hd /= np.linalg.norm(hd); H = np.stack([rt, np.cross(hd, rt), hd], 1); top = mm(J['head']); m.ball(top - H[:, 1] * .035 + hd * .02, np.array([.108, .112, .128]), P.HAIR, H, tone=.3); m.ball(top + H[:, 1] * .070 - hd * .085, np.array([.062, .052, .075]), P.HAIR, H, tone=.3)
+    roll = {0: 0, 1: 1.25 * (1 if r.random() < .5 else -1), 2: math.pi}[kind]; c, n = math.cos(roll), math.sin(roll); M = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]) @ np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0.0]]); v = [x @ M.T for x in m.v]; low = np.percentile(np.concatenate(v)[:, 2], 3); m.v = [np.column_stack([x[:, :2], np.maximum(x[:, 2] - low, -.03)]) for x in v]; return m
+
+
+WALK = [dict(spine=(0, .55, .85), head=(0, .75, .6), arm=(.05, .35, -.92), fore=(-.05, .45, -.88), thigh=(.12, a, -.9), shin=(.06, a - .5, -.95), lthigh=(.12, b, -.9), lshin=(.06, b - .5, -.95)) for a, b in ((.62, .02), (.02, .62))]
+
+def walk(u): return {k: np.array(WALK[0][k]) * (1 - u) + np.array(WALK[1][k]) * u for k in WALK[0]}
 
 
 def P_cloth(K):
@@ -173,7 +214,7 @@ def flower(K, W):
     for i, k in enumerate(FLOWER): decks.append(P.ship(K, c, k, SEA_A, 'awning', flag=i == 9, stripes=True, oars='moored', crew=False)); [setattr(o, 'color', (o.color[0], (i * .382 + .1) % 1 * (i != 9), (i * .618) % 1, 1)) for o in decks[-1].all]      # each awning faded and cut its own way
     rose, gold, pads = lotus(K); men = []; d0, dd, dv = DRAG; way = lambda x, y: np.hypot(*((np.array([x, y]) - d0) - np.clip((np.array([x, y]) - d0) @ dd, -2.6, 8.5) * dd))       # distance from the trail in the flowers
     lying = []
-    for i in range(9): m = P.Build(np.random.default_rng(100 + i)); sleeper(m, int(i % 3 == 2), np.random.default_rng(200 + i)); lying.append(P._mesh(K, 'sleeper', m))
+    for i in range(9): lying.append(P._mesh(K, 'sleeper', sleeper(K, (0, 0, 1, 0, 2, 0, 1, 0, 2)[i], np.random.default_rng(200 + i))))
     x, y = lattice(11.6, 2.35, 4, .34)
     for i in r.permutation(len(x)):
         if len(men) < 38 and np.hypot(x[i], y[i]) > 3.4 and way(x[i], y[i]) > 1.7: a = r.uniform(0, 6.3); men.append((x[i], y[i], a, r.uniform(.96, 1.06))); K.obj('sleeper', lying[r.integers(0, 9)], c, (x[i], y[i], top(x[i], y[i]) + .03), (0, 0, a), men[-1][3])
@@ -198,7 +239,7 @@ def flower(K, W):
     for i in range(3): m = geo.Mesh(); geo.jar(m, 0, 0, 0, .58 + .10 * i); jars.append(K.mesh('jar', m, ['clay'] * 5, True))
     stone = K.textured('mooring stone', 'aerial_rocks_02', 3, (.75, .70, .62), .5, .9, 0)
     for i, k in enumerate(FLOWER):
-        a = math.radians(30 * i + 5 * math.sin(i * 3.1)); p = np.array([11.9 * math.cos(a), 11.9 * math.sin(a)]); z = top(*p); b = P.Build(np.random.default_rng(i)); e = k.at(0) * (14.6 / np.hypot(*k.at(0))); b.rope((*e, 2.5 * k.s), (*p, z + .25), .045, .25, 9); K.obj('line', P._mesh(K, 'line', b), c)
+        a = math.radians(30 * i + 5 * math.sin(i * 3.1)); p = np.array([11.9 * math.cos(a), 11.9 * math.sin(a)]); z = top(*p); b = P.Build(np.random.default_rng(i)); e = k.at(0) * ((11.6 if i == 9 else 14.6) / np.hypot(*k.at(0))); b.rope((*e, 2.5 * k.s), (*p, z + .25), .045, .25, 9); K.obj('line', P._mesh(K, 'line', b), c)
         K.obj('stone', K.mesh('stone', geo.rock(K.rng(i)), [stone]), c, (*p, z + .1), (0, 0, i), (.42, .34, .30))
         for j in range(int(r.integers(1, 4))): q = a + r.uniform(-.13, .13) + .10; d = r.uniform(11.2, 12.6); s = r.random() < .5; K.obj('jar', jars[j], c, (d * math.cos(q), d * math.sin(q), top(d * math.cos(q), d * math.sin(q)) + (.16 if s else 0)), (1.45 if s else 0, 0, r.uniform(0, 6.3)), r.uniform(.8, 1.1))
         for l, x_, tn in ((9.9, .1, .3), (11.6, -.2, 2.9), (6.4, .0, .05))[:2 + (i % 3 == 0)]:             # asleep on the fore deck
@@ -206,54 +247,52 @@ def flower(K, W):
     fish = K.mesh('fish', ([(0, .5, 0), (.09, .1, 0), (.05, -.3, 0), (.10, -.5, 0), (-.10, -.5, 0), (-.05, -.3, 0), (-.09, .1, 0)], [(0, 6, 5, 4, 3, 2, 1)]), [K.plain('fish', (.03, .045, .04), .5)]); swarm = []
     for sx, sy, a, n in ((33, 52, .6, 70), (-61, 17, 2.4, 80), (38, -47, 4.0, 60), (-20, -13, 1.2, 45)):
         for i in range(n): g = r.normal(0, 1, 2) * (4.2, 2.0); swarm.append((K.obj('fish', fish, c, s=r.uniform(.35, .75)), sx + g[0], sy + g[1], a + r.normal(0, .18), r.uniform(0, 6.3)))
-    pair = K.obj('awake', None, c); q0 = dragging(0); mesh = P._mesh(K, 'awake', q0); K.obj('awake', mesh, c, parent=pair); pair.rotation_euler = (0, 0, math.atan2(-dd[0], dd[1]))
+    pair = K.obj('dragged', None, c); turn = math.atan2(-dd[0], dd[1]); pair.rotation_euler = (0, 0, turn); K.obj('dragged', P._mesh(K, 'dragged', sleeper(K, 0, np.random.default_rng(301), True)), c, (0, -1.55, .02), parent=pair)     # he is pulled by the wrists
+    where = lambda t: d0 + dd * dv * (t - 8 / F); step = lambda t: .5 + .5 * math.sin((t - 8 / F) * 1.15 * math.pi)
+    B.giant(K, c, lambda t: walk(step(t)), 1.86, lambda t: (*where(t), top(*where(t))), math.degrees(turn) + 180, bulk=1.08, voxel=95, locks=26, dress=.09, seed=4)
 
     def pose_(t):
-        u = t - 8 / F; p = d0 + dd * dv * u; pair.location = (*p, top(*p) + .02); K.move(mesh, dragging(u).verts())
+        p = where(t); pair.location = (*p, top(*p))
         for o, x, y, a, h in swarm: b = a + .25 * math.sin(.7 * t + .2 * x); o.location = (x - math.sin(a) * 1.3 * t, y + math.cos(a) * 1.3 * t, -1.2 - .5 * math.sin(h)); o.rotation_euler = (0, 0, b + .18 * math.sin(t * 9 + h))
     return pose_
 
 
 def shadow(K, W):
     """Shot 2C."""
-    c = K.coll('shoal', 2); K.sky('wasteland_clouds_puresky', .62, (.84, .94, 1.12), 40, shot=2); lamp = K.sun(c, (1, .96, .90), 4.5, -90, 33, .010)
-    W.shoal(c, SEA_C, W.sand(3.6, 2.6, 78, land=CLIFF), shallow=(.27, .52, .46), deep=(.016, .150, .165), mottle=.80, caustics=.42, weed=.55)
-    K.terrain(c, CLIFF, K.ground_mat(green=.4)); clear = lambda x, y: (np.abs(x) > 21) * smooth(-.15, .35, noise(x, y, 40, 5, 2)); T = K.trees(8, 0)
-    K.scatter(c, CLIFF, T, 90, seed=3, scale=(.7, 1.25), shore=(3.5, 26), height=(15, 60), slope=2.5, density=clear, sink=.3); K.scatter(c, CLIFF, T, 160, seed=4, scale=(.2, .5), shore=(3, 20), height=(15, 60), slope=2.5, density=lambda x, y: .6 * (np.abs(x) > 15), sink=.3)
-    P.ship(K, c, FLAG, SEA_C, 'sail', flag=True, tilt=lambda t: 25 + 9 * _bump(t) * math.sin(6 * (t - HIT[0])), oars=lambda t: (1 - .9 * _bump(t) , 0, .35 * _bump(t)), trim=lambda t: .20 * _kick(t), heel=lambda t: .10 * _kick(t - .12))
+    c = K.coll('shoal', 2); K.sky('wasteland_clouds_puresky', .55, (.92, .97, 1.05), 40, shot=2); K.sun(c, (1, .96, .90), 4.6, -90, 33, .010)
+    W.clearwater(c, SEA_C, shoal_bed(CLIFF), extent=(-195, -30, 195, 215), res=1.0, weed=.52, bright=2.3, absorb=(.20, .040, .040), milk=.016, veil=(.008, .115, .110), caustics=.85, cell=1.6)
+    K.terrain(c, CLIFF, K.ground_mat(green=.55)); T = K.trees(8, 0); thick = lambda x, y: smooth(-.1, .35, noise(x, y, 26, 5, 3))
+    K.scatter(c, CLIFF, T, 70, seed=3, scale=(.45, .95), shore=(5.5, 22), height=(9, 60), slope=2, density=lambda x, y: thick(x, y) * (np.abs(x - FOOT[0]) > 24), sink=.3); K.scatter(c, CLIFF, T, 260, seed=4, scale=(.12, .32), shore=(5, 22), height=(8, 60), slope=2.5, density=lambda x, y: .15 + thick(x, y), sink=.2)
+    P.ship(K, c, FLAG, SEA_C, 'sail', flag=True, tilt=lambda t: 25 + 9 * _bump(t) * math.sin(6 * (t - HIT[0])), oars=lambda t: (1 - .9 * _bump(t) , 0, .35 * _bump(t)), trim=lambda t: .24 * _kick(t), heel=lambda t: .20 * _kick(t - .12))
     for k in AWAY: P.ship(K, c, k, SEA_C, 'sail', tilt=22)
-    g = B.giant(K, c, pose, 55, lambda t: (-5, -3 - 17 * float(smooth(229, 238, t * F)), 24.6), broad=1.3, bulk=1.42, locks=190, dress=.17, seed=3); mt = rock_mat(K); me = boulder(K, 'crag', 5, mt); one, two = K.obj('rock 1', me, c, s=(10.2, 7.2, 6.6)), K.obj('rock 2', boulder(K, 'crag 2', 11, mt), c, s=7.75)
-    r = K.rng(9); clods = []; soil = K.plain('soil', (.035, .022, .012), 1); lumps = [boulder(K, 'clod', 40 + i, soil, 2) for i in range(4)]
-    for i in range(90): d = r.normal(0, 1, 3); d /= np.linalg.norm(d); clods.append((K.obj('clod', lumps[i % 4], c, s=.10 + .55 * r.random() ** 4), d, r.uniform(0, .30), r.uniform(1.5, 7), r.uniform(-6, 6, 3)))
-    hold = lambda t: np.array(g.hold(t)) + (0, 0, 3.2); far = 1e4
+    B.giant(K, c, pose, 55, stand, broad=1.3, bulk=1.42, locks=190, dress=.17, seed=3)
+    mt = rock_mat(K); n = 5 if K.SMALL else 7; one, two = K.obj('rock 1', boulder(K, 'crag', 5, mt, 5 if K.SMALL else 6), c, s=(8.8, 7.6, 7.2)), K.obj('rock 2', boulder(K, 'crag 2', 11, mt, n + 1 - (n == 7)), c, s=8.35)
+    r = K.rng(9); clods = []; soil = K.plain('soil', (.085, .052, .030), 1); lumps = [boulder(K, 'clod', 40 + i, soil, 2) for i in range(4)]
+    for i in range(70): d = r.normal(0, 1, 3); d /= np.linalg.norm(d); clods.append((K.obj('clod', lumps[i % 4], c), .12 + .45 * r.random() ** 3, d, r.uniform(0, .45), r.uniform(.6, 2.6), r.uniform(-6, 6, 3)))
 
-    def place1(t):
-        f = t * F; one.hide_render = False; one.location = hold(t) if f < LET1 else rock1(t, hold(LET1 / F)); u = max(min(t, HIT[0]) - LET1 / F, 0); one.rotation_euler = (-2.4 * u, .5 * u, .4)
+    def place1(t): f = t * F; one.hide_render = f > HIT[0] * F + .6; one.location = hold(t) if f < LET1 else rock1(t); u = max(t - LET1 / F, 0); one.rotation_euler = (-5.5 * u, 1.6 * u, .4 + .8 * u)
 
     def place2(t):
-        f = t * F; two.hide_render = f < TAKE; two.location = hold(t) if f < LET2 else rock2(t, hold(LET2 / F)); two.rotation_euler = (.35 * max(f - LET2, 0) / F, 0, math.radians(60) * (t - LET2 / F))
-        for o, d, lag, v, w in clods:
-            u = t - LET2 / F - lag; o.hide_render = u < 0 or f > 238
-            if u >= 0: q = rock2(LET2 / F + lag * .8, hold(LET2 / F)) + d * 7.2; vel = (rock2(LET2 / F + lag + .06, hold(LET2 / F)) - rock2(LET2 / F + lag, hold(LET2 / F))) / .06; o.location = q + vel * .72 * u + d * v * u - np.array([0, 0, 11 * u * u]); o.rotation_euler = w * u
-    m = K.Mat('shadow of the splash'); al = m.n('Value'); tr, mx = m.n('BsdfTransparent'), m.n('MixShader'); m.setv(mx.inputs[0], m.mul(m.ramp(m.noise(m.objco(), 2.6, 6, .7), .40, .60), al.outputs[0])); m.link(tr.outputs[0], mx.inputs[1]); m.link(m.b.outputs[0], mx.inputs[2]); m.link(mx.outputs[0], m.out.inputs[0]); sp = boulder(K, 'plume', 3, m.m, 4)
-    card = K.obj('plume', sp, c); card.visible_camera = card.visible_glossy = card.visible_diffuse = False
-
-    def cast(t): a = t - HIT[0]; card.hide_render = not 0 < a < 1.7; w, h = plume(max(a, 0)); card.location = (*HIT[1], h * .45); card.scale = (w * 1.1, w * 1.1, h * .55); al.outputs[0].default_value = .8 * math.exp(-.9 * max(a, 0))
-    b1, b2 = W.blur([one], place1), W.blur([two, *[q[0] for q in clods]], place2)
-    
-    def sun(t): e = math.radians(33 + 43 * float(smooth(221, 238.5, t * F))); lamp.rotation_euler = K.aimed((0, math.cos(e), -math.sin(e)))        # the shadows run back to the cliff while the crag hides them: clean water round it at the join
-    return lambda t: (b1(t), b2(t), cast(t), sun(t))
+        f = t * F; two.location = hold(t) if f < LET2 else rock2(t); u = max(f - LET2, 0) / F; two.rotation_euler = (-1.15 + .9 * u, .5 * u, math.radians(60) * (t - LET2 / F))
+        for o, size, d, lag, v, w in clods:                         # earth and stones that come loose and fall behind
+            u = t - LET2 / F - lag; o.hide_render = u < 0 or f > 238; o.scale = (size * (1 - float(smooth(231, 238.5, f))) + 1e-3,) * 3
+            if u >= 0: a = LET2 / F + lag; q = rock2(a) + d * 7.6; vel = (rock2(a + .06) - rock2(a)) / .06; o.location = q + vel * .88 * u + d * v * u - np.array([0, 0, 9 * u * u]); o.rotation_euler = w * u
+    wet, b1, b2 = W.burst(c, *HIT[1], HIT[0], 5.8, n=.6 if K.SMALL else 1), W.blur([one], place1, .24), W.blur([two, *[q[0] for q in clods]], place2, .20)
+    return lambda t: (b1(t), b2(t), wet(t))
 
 
-def plume(a): return 7.0 + 8.5 * (1 - math.exp(-1.6 * a)), 27 * math.sin(min((a + .05) / 1.75, 1) * math.pi) ** .62 + 1.0          # width and height of the splash, a seconds old
 def _kick(t): u = t - HIT[0] - .10; return 0.0 if u < 0 else math.exp(-1.7 * u) * math.sin(5.6 * u)
 def _bump(t): return key(t * F, (196, 0), (199, 1), (214, 1), (232, .2))
 
 
 def build(K):
     import props_water as W
-    a = flower(K, W); c = K.coll('face', 1); K.sky(strength=.05, shot=1); B.cyclops(K, c); b = shadow(K, W)
-    return lambda shot, t: a(t) if shot == 0 else b(t) if shot == 2 else None
+    a = flower(K, W); c = K.coll('face', 1); K.sky(strength=.05, shot=1); B.cyclops(K, c); b = shadow(K, W); R = K.S.render
+
+    def show(shot, t):
+        f = t * F; R.use_motion_blur = shot == 2 and K.TAG != 'z' and (LET1 - 1 < f < HIT[0] * F + 1 or f > LET2 - 1)                   # only while a crag flies: it costs time in every picture
+        a(t) if shot == 0 else b(t) if shot == 2 else None
+    return show
 
 
 # ------------------------------------------------------------------ air
@@ -261,23 +300,22 @@ def volumes(shot, t):
     f = t * F
     if shot == 1: return B.air(t)
     if shot == 0:                                             # the last of the mist, lying on the water outside the flower
-        k = 1 - .55 * float(smooth(10, 60, f)); Q = [dict(shape='slab', at=(x, y, 5), size=(sx, sy, 3.2), density=.055 * k, scale=26, cover=(.02, .60), drift=(1.6, .8, 0), color=(1, .97, .90), yaw=w, seed=i, shade=.2) for i, (x, y, sx, sy, w) in enumerate(((-88, 34, 62, 30, 20), (84, 46, 58, 26, -25), (-66, -58, 60, 24, -15), (92, -44, 56, 30, 30)))]
+        k = 1 - .55 * float(smooth(10, 60, f)); Q = [dict(shape='slab', at=(x, y, 5), size=(sx, sy, 3.2), density=.030 * k, scale=26, cover=(.02, .60), drift=(1.6, .8, 0), color=(1, 1, 1), yaw=w, seed=i, shade=.2) for i, (x, y, sx, sy, w) in enumerate(((-88, 34, 62, 30, 20), (84, 46, 58, 26, -25), (-66, -58, 60, 24, -15), (92, -44, 56, 30, 30)))]
         return dict(puffs=Q, sun=dict(az=-132, el=40, color=(.62, .57, .48)), sky=(.17, .20, .23))
     a, Q = t - HIT[0], []; x, y = HIT[1]
-    if 0 <= a < 3:
-        w, h = plume(a)
-        Q.append(dict(shape='crown', at=(x, y, 0), size=(w, w, h), density=1.5 * math.exp(-a * 1.1), scale=3.0, cover=(-.10, .34), drift=(0, 0, 11), color=(1, 1, 1), soft=.19, shade=.6))
-        Q.append(dict(shape='ball', at=(x + 1.5 * a, y + 1 + 3 * a, 4 + 7 * a), size=(9 + 10 * a, 9 + 10 * a, 5 + 5 * a), density=.22 * math.exp(-1.6 * a) * float(smooth(0, .12, a)), scale=6, cover=(-.05, .50), drift=(1, 2, 3), color=(1, 1, 1), shade=.5))
+    if 0 <= a < 3:                                            # mist around the thrown water, then blown away
+        Q.append(dict(shape='ball', at=(x, y + 1 + 4 * a, 3 + 8 * min(a, 1)), size=(8 + 9 * a, 8 + 9 * a, 5 + 7 * min(a, 1)), density=.34 * math.exp(-1.5 * a) * float(smooth(0, .15, a)), scale=6, cover=(-.02, .55), drift=(1, 3, 4), color=(1, 1, 1), shade=.7, soft=.7))
+    if f > LET2: u = (f - LET2) / F; q = rock2(t) * .8 + rock2(t - 3 / F) * .2 - (0, 0, 7); Q.append(dict(shape='ball', at=tuple(q), size=(9, 9, 8), density=.040 * math.exp(-1.2 * u) * float(smooth(0, .1, u)), scale=3.5, cover=(.10, .60), drift=(0, 3, 9), color=(.62, .45, .30), soft=.7, seed=4))       # dust off the crag
     return dict(puffs=Q, sun=dict(az=-90, el=33, color=(.68, .66, .62)), sky=(.16, .20, .24))
 
 
 def sparks():
-    x, y = HIT[1]; return B.embers(1) + [dict(kind='spray', at=(x, y, 0), n=2600, spread=7.5, t0=HIT[0], speed=26, size=[.10, .42], gain=.42, cold=[.5, .52, .54], hot=[.62, .64, .65], shot=2),
+    x, y = HIT[1]; return B.embers(1) + [dict(kind='spray', at=(x, y, 0), n=1600, spread=7, t0=HIT[0], speed=24, size=[.08, .26], gain=.42, cold=[.5, .52, .54], hot=[.62, .64, .65], shot=2),
                                          dict(kind='mote', at=(0, 0, 2), n=260, spread=10, size=[.02, .05], cold=[.5, .34, .10], hot=[.7, .55, .2], gain=.5, shot=0)]
 
 
 # ------------------------------------------------------------------ grade, fades, bridge
-GRADES = {0: dict(exposure=1.25, shadows=(0, .002, .004), saturation=1.08, vignette=.26), 1: dict(exposure=B.exposure), 2: dict(exposure=1.15, shadows=(0, .002, .005), saturation=1.04, vignette=.26)}
+GRADES = {0: dict(exposure=1.25, shadows=(0, .002, .004), saturation=1.08, vignette=.26), 1: dict(exposure=B.exposure, shutter=lambda t: .12 + .22 * float(smooth(128 / F, 146 / F, t))), 2: dict(exposure=1.15, shadows=(0, .002, .005), saturation=1.04, vignette=.26, near=125)}
 FADES = [(156.5 / F, 159.5 / F, 1, 0, (1, 1, 1)), (160.3 / F, 167 / F, 0, 1, (1, 1, 1))]
 PALE, CREAM = np.array([225, 230, 235], np.float32) / 255, np.array([1.0, .968, .905], np.float32)
 LAST1 = np.array([1.94, 439.1, 50.4, 76.8, 2.5, 26.0])                                                      # segment 1's camera in that frame

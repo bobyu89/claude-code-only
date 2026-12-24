@@ -1,6 +1,6 @@
 """Giants (P3) and the Cyclops' face with the stake and its five bearers (shot 2B).   import props_beings as B   (numpy only at the top)
 
-    g = B.giant(K, c, pose, h=55, at=(0, -3, 25), broad=1.3)  pose: stand, up, stoop, throw, crouch, a mix {'up': .7, 'stoop': .3}, or a function of t that returns one of them
+    g = B.giant(K, c, pose, h=55, at=(0, -3, 25), broad=1.3)  pose: stand, up, lift, fling, reach, heave, stoop, throw, crouch, a mix {'up': .7, 'stoop': .3}, or a function of t that returns one of them
     e = B.cyclops(K, c)                                       everything of shot 2B; eye at the origin, face up, forehead towards +Y; frames are film/BIBLE.md's 88-159
     The segment adds: K.sky(strength=.05), GRADES = {n: dict(exposure=B.exposure)}, volumes -> B.air(t), sparks -> B.embers(n), FADES to white from f156.5 to f159.5
 """
@@ -22,7 +22,7 @@ def key(f, *k):
     return a[i, 1] * (1 - u) + a[i + 1, 1] * u
 
 
-def opened(f): return key(f, (145.6, 0), (147.4, .22), (148.2, .20), (150.4, .96), (152, 1.04), (155, 1.0), (159, .94))
+def opened(f): return key(f, (144.6, 0), (146.4, .11), (147.3, .13), (151.2, .95), (152.6, 1.04), (155, 1.0), (159, .94))
 def pupil(f): return key(f, (147, .33), (148.6, .32), (150, .27), (153.5, .165), (159, .15)) + .004 * math.sin(f * 1.7)
 def gaze(f): return key(f, (148, 5.0), (150, -3.0), (153, -6.5), (159, -8.0)), key(f, (148, 9.0), (150, 1.0), (153, .5))      # degrees to the right, up
 def breath(f): return .175 * (1 - math.cos((f - 101.6) / 52.8 * 2 * math.pi))                                               # one per 2.2 s, top at f128
@@ -130,7 +130,7 @@ class face:
 
     def fur(s, X, Y):
         """0..1: how much hair and beard covers the head and the rock around it."""
-        w = .6 * noise(X, Y, 2.5, 61, 4); path = np.abs(Y + .7 + .04 * (X + 8)) + w; a = ss(1.35, 2.3, path) * ss(-4.0, -4.8, X); b = ss(.90, 1.12, np.hypot(X / np.where(Y > 0, 5.2, 4.9 - .35 * np.minimum(-Y, 2)), Y / np.where(Y > 0, 5.5, 4.75)) + .08 * w) * np.maximum(ss(1.15, 1.7, np.abs(X)), np.maximum(Y > 0, ss(-5.35, -5.75, Y - .35 * X ** 2)))
+        w = .6 * noise(X, Y, 2.5, 61, 4); path = np.abs(Y + .7 + .04 * (X + 8)) + w; a = ss(1.35, 2.3, path) * ss(-4.0, -4.8, X); b = ss(.90, 1.12, np.hypot(X / np.where(Y > 0, 4.9, 4.4 - .45 * np.clip(-Y, 0, 2)), Y / np.where(Y > 0, 4.5, 4.75)) + .08 * w) * np.maximum(ss(1.15, 1.7, np.abs(X)), np.maximum(Y > 0, ss(-5.35, -5.75, Y - .35 * X ** 2)))
         return np.maximum(a, b * np.maximum(ss(-5.6, -4.4, X), ss(.9, 1.5, path))) * ss(2.7, 3.5, np.hypot(X - HEARTH[0], Y - HEARTH[1]))
 
     def ball(s, X, Y, gz=(0, 0)):
@@ -261,7 +261,10 @@ def hair_mat(K, name, melanin=.9, red=.6, rough=.32, tint=None):
 POSES = dict(
     stand=dict(spine=(0, .03, 1), head=(0, .10, 1), arm=(.50, -.04, -1), fore=(.22, .38, -1), thigh=(.24, .06, -1), shin=(.12, -.08, -1), lthigh=(.20, -.02, -1), lshin=(.14, -.12, -1)),
     up=dict(spine=(.02, -.10, 1), head=(0, .34, 1), arm=(.95, .10, .42), fore=(-.62, .16, 1), thigh=(.50, .22, -1), shin=(.10, -.18, -1), lthigh=(.46, -.10, -1), lshin=(.20, -.24, -1)),
-    lift=dict(spine=(.02, -.10, 1), head=(0, .34, 1), arm=(.86, .12, .66), fore=(-.86, .16, .80), thigh=(.50, .22, -1), shin=(.10, -.18, -1), lthigh=(.46, -.10, -1), lshin=(.20, -.24, -1)),
+    lift=dict(spine=(.02, -.10, 1), head=(0, .34, 1), arm=(.80, .12, .80), fore=(-.62, .16, 1), thigh=(.55, .22, -1), shin=(.12, -.18, -1), lthigh=(.55, -.10, -1), lshin=(.22, -.24, -1)),            # these four were drawn as silhouettes, for a shadow
+    fling=dict(spine=(.10, .18, 1), head=(0, .4, .9), arm=(.70, .35, .80), fore=(.30, .45, .95), larm=(.80, .35, .70), lfore=(.45, .45, .90), thigh=(.42, .50, -.9), shin=(.10, -.16, -1), lthigh=(.60, -.34, -.86), lshin=(.32, -.52, -.82)),
+    reach=dict(spine=(-.62, .10, .78), head=(-.75, .2, .62), arm=(.95, -.1, .30), fore=(.80, -.1, .55), larm=(.75, .10, -.80), lfore=(.30, .10, -1), thigh=(.75, .10, -.66), shin=(.45, -.10, -.90), lthigh=(.80, .20, -.60), lshin=(-.10, -.12, -1)),
+    heave=dict(spine=(-.18, 0, 1), head=(-.1, .2, 1), arm=(.55, .3, -.85), fore=(-.75, .4, .1), larm=(.62, .3, -.75), lfore=(-.45, .4, .35), thigh=(.68, .10, -.72), shin=(.30, -.10, -.92), lthigh=(.74, .20, -.68), lshin=(.02, -.12, -1)),
     stoop=dict(spine=(.05, .80, .52), head=(0, 1, .25), arm=(.34, .42, -.85), fore=(-.10, .30, -1), thigh=(.42, .52, -.80), shin=(.16, -.46, -.90), lthigh=(.36, .30, -.90), lshin=(.20, -.50, -.90)),
     throw=dict(spine=(-.22, .34, .92), head=(-.1, .5, .85), twist=26, arm=(.72, .55, .62), fore=(.42, .70, .72), larm=(.95, -.25, -.30), lfore=(.70, .25, -.75), thigh=(.40, .50, -.84), shin=(.10, -.16, -1), lthigh=(.56, -.34, -.86), lshin=(.30, -.52, -.82)),
     crouch=dict(spine=(0, .72, .70), head=(0, .6, .8), arm=(.40, .55, -.72), fore=(-.05, .70, -.72), thigh=(.50, .78, -.36), shin=(.10, -.62, -.78), lthigh=(.46, .66, -.55), lshin=(.12, -.70, -.72)))
@@ -431,7 +434,7 @@ class cyclops:
     def men(s):
         K, c = s.K, s.c; s.team = []; sk = K.Mat('sweating skin'); p = sk.objco(); sk.bump(sk.noise(p, 9, 5), .5, .03); sk.b.inputs['Coat Weight'].default_value = .4; sk.b.inputs['Coat Roughness'].default_value = .3; sk = sk.done(sk.mix(sk.noise(p, 3, 4), (.20, .095, .050), (.33, .17, .10)), .5); hair = K.plain('men hair', (.020, .012, .008), .6)
         for i, back in enumerate((3.35, 4.4, 5.45, 6.5, 7.55)):
-            sd = 1 if i % 2 else -1; m = K.Mat(f'tunic {i}'); p = m.objco(); n = m.noise(p, 2.2, 5); m.bump(n, .8, .12); cl = m.done(m.mix(n, *[((.30, .22, .14), (.58, .47, .33)), ((.24, .045, .025), (.42, .10, .05)), ((.22, .20, .17), (.44, .40, .34))][i % 3]), .9)
+            sd = 1 if i % 2 else -1; m = K.Mat(f'tunic {i}'); p = m.objco(); n = m.noise(p, 2.2, 5); m.bump(n, .8, .12); cl = m.done(m.mix(n, *[((.15, .11, .07), (.33, .26, .18)), ((.16, .030, .018), (.30, .07, .035)), ((.12, .11, .09), (.26, .23, .19))][i % 3]), .9)
             g = giant(K, c, lambda t: 'stand', 2.28 + .06 * (i % 3), bulk=1.08, spread=0, voxel=95, skin=sk, cloth=cl, hair=hair, seed=20 + i, locks=46, dress=.20, update=False); s.team.append((g, back, sd, i))
 
     def run(s, f):
@@ -468,9 +471,9 @@ class cyclops:
 
 def air(t, f0=F0):
     """volumes() of shot 2B: hearth, a veil of smoke lit by it, steam that fills the picture from frame 155.5 on."""
-    f = t * cam.FPS - f0 + F0; a = (f - 155.2) / 3.6; q = max(a, 0); P = [dict(shape='slab', at=(-9, -1, 3.2), size=(12, 9, 1.6), density=.035, scale=5, cover=(.10, .60), drift=(.5, .3, .1), color=(.5, .5, .55))]
+    f = t * cam.FPS - f0 + F0; a = (f - 155.7) / 3.2; q = max(a, 0); P = [dict(shape='slab', at=(-9, -1, 3.2), size=(12, 9, 1.6), density=.035, scale=5, cover=(.10, .60), drift=(.5, .3, .1), color=(.5, .5, .55))]
     if a > 0: P += [dict(shape='ball', at=(-.75 + .1 * q, .2, .55 + .8 * q), size=(.45 + 2.6 * q, .40 + 2.3 * q, .4 + 1.5 * q), density=1.7 * min(q * 2.5, 1), scale=1.1, cover=(-.02 - .3 * q, .42), drift=(.5, 0, 2.5), color=(1.3, 1.25, 1.2), glow=(.30 * q ** 2.5, .28 * q ** 2.5, .26 * q ** 2.5), soft=.8)]
-    return dict(fires=[dict(x=HEARTH[0], y=HEARTH[1], z=.25, size=4.2, off=40, k=1.8, soot=.4)], puffs=P, sun=dict(az=80, el=38, color=(.0004, .0005, .0007)), sky=(.0006, .0008, .0011), lights=[dict(at=(_tip(f) - .3, .2, 1.8), color=np.array((.30, .13, .035)) * (1 + 6 * q), radius=.8 + q)])
+    return dict(fires=[dict(x=HEARTH[0], y=HEARTH[1], z=.25, size=4.2, off=40, k=1.0, soot=.5)], puffs=P, sun=dict(az=80, el=38, color=(.0004, .0005, .0007)), sky=(.0006, .0008, .0011), lights=[dict(at=(_tip(f) - .3, .2, 1.8), color=np.array((.30, .13, .035)) * (1 + 6 * q), radius=.8 + q)])
 
 
 def exposure(t, f0=F0):
@@ -483,4 +486,4 @@ def embers(shot=None):
     k = {} if shot is None else dict(shot=shot); return [dict(kind='ember', at=(HEARTH[0], HEARTH[1], .4), n=260, spread=.7, **k)]
 
 
-def _tip(f): return key(f, (100, -10.2), (104, -9.0), (134, -3.35), (146, -2.62), (150, -2.55), (152.8, -2.80), (156.6, -1.02))
+def _tip(f): return key(f, (100, -10.2), (104, -9.0), (134, -3.35), (146, -2.62), (149.8, -2.50), (153.2, -3.10), (156.6, -.78))

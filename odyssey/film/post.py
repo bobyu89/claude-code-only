@@ -11,7 +11,7 @@ from cam import SENSOR, matrix, smooth
 from compose import bloom, blur, box, fbm, film, pixels, read, resize, sample, spread, write_png
 
 # Every value may be a number or a function of t. sky: None = the HDRI as rendered, or a dict for bank().
-GRADE = dict(exposure=2.0, tint=(1, 1, 1), saturation=1.10, contrast=.10, shadows=(.000, .0035, .0085), bloom=1.0, vignette=.30, grain=.013, sharpen=.55, shutter=.34,
+GRADE = dict(exposure=2.0, tint=(1, 1, 1), saturation=1.10, contrast=.10, shadows=(.000, .0035, .0085), bloom=1.0, vignette=.30, grain=.013, sharpen=.55, shutter=.34, near=0,       # near: what is closer than this many metres flies by itself (P8) and gets only the camera blur of that distance
              haze=None,            # (start m, scale m, strongest 0..1, colour)
              sky=None, flash=.35)  # flash: how much lightning lifts the whole picture
 
@@ -42,9 +42,9 @@ def temporal(img, z, C, i, load, k=.85):
     return acc / ws[..., None]
 
 
-def motion_blur(img, z, C, i, shutter):
+def motion_blur(img, z, C, i, shutter, near=0):
     """Camera motion around this picture; the path is defined past both ends of a shot, so a cut needs no special case."""
-    h, w = z.shape; v = C.view(i); P = world_dirs(v, w, h) * np.minimum(z, 9000)[..., None] + v[:3]
+    h, w = z.shape; v = C.view(i); P = world_dirs(v, w, h) * np.clip(z, near, 9000)[..., None] + v[:3]
     (x0, y0, _), (x1, y1, _) = project(P, C.view(i - 1), w, h), project(P, C.view(i + 1), w, h)
     u, q = box(((x0 - x1) / -2).astype(np.float32), 5), box(((y0 - y1) / -2).astype(np.float32), 5)
     n = int(np.clip(np.percentile(np.hypot(u, q), 98) * shutter * 1.4, 1, 45)) | 1
@@ -117,7 +117,7 @@ def picture(M, work, tag, i):
     for b in B: img = bolt(img, z, v, b, t)
     p = f'{work}/vol/{i:04d}.exr'
     if os.path.exists(p): q = pixels(p); q = resize(np.stack([q[c] for c in 'RGBY'], -1), (w, h), 'area' if q['R'].shape[1] >= w else 'cubic'); img = img * np.clip(q[..., 3:], 0, 1) + blur(q[..., :3], .6)
-    img = motion_blur(img.astype(np.float32), z, C, i, G['shutter']); p = f'{work}/sparks/{i:04d}.jpg'
+    img = motion_blur(img.astype(np.float32), z, C, i, G['shutter'], G['near']); p = f'{work}/sparks/{i:04d}.jpg'
     if os.path.exists(p): q = pixels(p); img = img + resize(np.stack([q[c] for c in 'RGB'], -1), (w, h), 'area') ** 2.2 * 5.5
     b = bloom(img.astype(np.float32)); img = img + (b - img) * G['bloom']; fl = cam.flash(B, t)
     a = film(img * np.array(G['tint'], np.float32) * G['exposure'] * (1 + G['flash'] * fl)); lum = (a @ np.array([.2126, .7152, .0722], np.float32))[..., None]
