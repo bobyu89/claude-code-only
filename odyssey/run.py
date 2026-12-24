@@ -6,12 +6,17 @@
 Stages: textures -> ocean -> render -> composite -> MP4.  Stop it at any time; the same command carries on where it stopped.
 work/ must hold the parts simulated beforehand: vol/, embers/, fire/heat.txt, dolphin.png, score.wav.
 """
-import argparse, os, re, subprocess, sys, time
+import argparse, os, re, signal, subprocess, sys, time
 import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layout as L
+
+# Blender takes over Ctrl+C in background mode and carries on; give it back its usual meaning here and in every stage.
+# Files are renamed into place only when complete, so stopping at any moment is safe.
+CTRL_C = 'import signal; signal.signal(signal.SIGINT, signal.SIG_DFL)'
+signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 ap = argparse.ArgumentParser(prog='run.py')
 ap.add_argument('--preview', action='store_true', help='small and noisy, to check the motion')
@@ -33,7 +38,7 @@ def say(*a):
 
 
 def start(script, *args):
-    cmd = [bpy.app.binary_path, '--background', '--factory-startup', '--python-exit-code', '1', '--python', os.path.join(HERE, script), '--', *map(str, args)]
+    cmd = [bpy.app.binary_path, '--background', '--factory-startup', '--python-exit-code', '1', '--python-expr', CTRL_C, '--python', os.path.join(HERE, script), '--', *map(str, args)]
     return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace',
                             env=dict(os.environ, PYTHONUTF8='1'), creationflags=getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
 
