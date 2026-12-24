@@ -275,6 +275,10 @@ class Sea:
                 if q: q = tuple(slice(i.start + grow, i.stop + grow) for i in q); Z[q] += z.add(XX[q], YY[q], t)[0]
         for v in s.vortex: Z += v.add(XX, YY, t, lambda a, b: 0)[0].astype(F32)
         if s.extra: Z += s.extra(XX, YY, t)[0]
+        for k in s.tracks:                            # a ship that asks for it (Track.hollow, f(t)) stays dry inside: the surface dips under her hull
+            if t <= k.gone and max(mx, my) < 1.1 and getattr(k, 'hollow', None) and k.hollow(t):
+                x, y, a, _ = k.state(t); q = s._box(x, y, 14 * k.s, x0, y0, mx, my, mesh)
+                if q: q = tuple(slice(i.start + grow, i.stop + grow) for i in q); u, v = (XX + U)[q] - x, (YY + V)[q] - y; c, n = math.cos(a), math.sin(a); l, w = (v * c - u * n) / k.s, (u * c + v * n) / k.s; Z[q] -= 1.3 * ss(.92, .72, np.abs(w) / (2.05 * np.maximum(1 - np.minimum(np.abs(l) / 14, 1) ** 2.6, 1e-3) ** .8))
         out = dict(V=np.stack([XX + U, YY + V, Z], -1).astype(F32), foam=img, fade=1 - float(fd[grow + 1, grow + 1]))
         dep = np.full(XX.shape, 25.0, F32)
         for l in s.lands: dep = np.minimum(dep, np.where((XX > l.x0) & (XX < l.x[-1]) & (YY > l.y0) & (YY < l.y[-1]), np.maximum(0, -l.grid(l.Z, X, Y)), 25))
@@ -323,5 +327,5 @@ class Sea:
             v = blot(X + .6 * t, Y, 83) * .5 + blot(X, Y - .4 * t, 29) * .3; e = np.minimum(np.minimum(X - l.x0, l.x[-1] - X), np.minimum(Y - l.y0, l.y[-1] - Y))
             p = .5 + .5 * np.sin(.9 * t + X * .05 - Y * .04)                                                                             # swell lifting against the rock
             rock = 1.15 * (1 - ss(-.5, np.maximum(1.0 + 1.8 * p + 1.5 * v, .3), g + 1.2 * m)) + (.40 + .22 * v) * (1 - ss(3 + 2 * p, np.maximum(15 + 8 * v, 7), g)) + .42 * np.exp(-((g - 5 - 6 * p - 2 * v) / 2.2) ** 2) * (.8 + v)
-            F[r] += np.where(g > -4, k * np.maximum(sand * (.9 + .25 * v) * b + rock * (1 - b), 0) * ss(0, 30, e), 0)
+            F[r] += np.where(g > -4, k * np.maximum(sand * (.9 + .25 * v) * b + rock * (1 - b), 0) * ss(0, 30, e) * (l.grid(l.foam, xs[i], ys[r[0]]) if getattr(l, 'foam', None) is not None else 1), 0)      # foam: optional map 0..1 of a Land, less surf in still water
         rows(n, part)

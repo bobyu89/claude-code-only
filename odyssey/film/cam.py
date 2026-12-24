@@ -16,7 +16,7 @@ smooth, matrix = L.smooth, L.cam_matrix
 
 def split(i):
     """id -> (shot, frame)"""
-    return divmod(int(i), 1000)
+    a = max(0, int(i) // 1000); return a, int(i) - 1000 * a      # -1, the picture before the very first, belongs to shot 0
 
 
 def aim(t, at, dist, pitch=0, yaw=0, lens=26):
