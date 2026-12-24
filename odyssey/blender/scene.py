@@ -1,6 +1,6 @@
 """Builds the Troy shot in Blender (Cycles) and renders beauty + depth per frame.
 
-usage: python scene.py WORKDIR ASSETS START END STEP [--scale 100] [--spp 40] [--tag beauty]
+usage: blender --background --python scene.py -- WORKDIR ASSETS START END STEP [--scale 100] [--spp 40] [--tag beauty]
 """
 import argparse, math, os, sys, time
 import bpy
@@ -14,7 +14,7 @@ ap.add_argument('work'); ap.add_argument('assets')
 ap.add_argument('start', type=int); ap.add_argument('end', type=int); ap.add_argument('step', type=int)
 ap.add_argument('--scale', type=int, default=100); ap.add_argument('--spp', type=int, default=40)
 ap.add_argument('--tag', default='beauty'); ap.add_argument('--save'); ap.add_argument('--thr', type=float, default=.07); ap.add_argument('--mins', type=int, default=7); ap.add_argument('--frames')
-A = ap.parse_args()
+A = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else None)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -235,23 +235,30 @@ def ground_mat():
 
 
 def write_ripples(fr):
-    import OpenEXR
-    r = np.fromfile(f'{A.work}/ocean/{fr:04d}_b.f32', np.float32).reshape(512, 512)[::-1].copy()
-    OpenEXR.File({'compression': OpenEXR.ZIPS_COMPRESSION, 'type': OpenEXR.scanlineimage}, {'RGB': np.stack([r, r, r], -1)}).write(f'{A.work}/ripples_{A.tag}.exr')
+    import OpenImageIO as oiio
+    r = np.fromfile(f'{A.work}/ocean/{fr:04d}_b.f16', np.float16).reshape(512, 512)[::-1].astype(np.float32)
+    o = oiio.ImageOutput.create('x.exr'); s = oiio.ImageSpec(512, 512, 3, 'float'); s.attribute('compression', 'zips')
+    if not o.open(RIPPLES, s) or not o.write_image(np.stack([r, r, r], -1)) or not o.close():
+        raise RuntimeError(o.geterror())
+
+
+RIPPLES = f'{A.work}/ripples_{A.tag}_{os.getpid()}.exr'
+SEA0 = 78                                             # first frame with water in view
+F0 = max(A.start, SEA0) if not A.frames else max(SEA0, min([int(q) for q in A.frames.split(',') if int(q) >= SEA0] or [SEA0]))
 
 
 def water_mat():
     m = Mat('sea')
     uv = m.n('UVMap', uv_map='foam').outputs[0]
-    img = bpy.data.images.load(f'{A.work}/ocean/{A.start:04d}_foam.tif'); img.colorspace_settings.name = 'Non-Color'
+    img = bpy.data.images.load(f'{A.work}/ocean/{F0:04d}_foam.tif'); img.colorspace_settings.name = 'Non-Color'
     ft = m.n('TexImage', image=img, extension='CLIP'); m.link(uv, ft.inputs[0])
     p = world(m)
     far = m.n('Attribute', attribute_name='far').outputs['Fac']
     # distant whitecaps where the simulated foam map ends
     wc = m.math('MULTIPLY', m.math('MULTIPLY', m.ramp(m.noise(p, .05, 9, .68), .66, .74), far), .5)
     foam = m.math('MAXIMUM', ft.outputs[0], wc)
-    write_ripples(A.start)
-    rip = bpy.data.images.load(f'{A.work}/ripples_{A.tag}.exr'); rip.colorspace_settings.name = 'Non-Color'
+    write_ripples(F0)
+    rip = bpy.data.images.load(RIPPLES); rip.colorspace_settings.name = 'Non-Color'
     mp = m.n('Mapping'); m.link(p, mp.inputs[0]); mp.inputs['Scale'].default_value = (1 / 47,) * 3
     r1 = m.n('TexImage', image=rip); m.link(mp.outputs[0], r1.inputs[0])
     mp2 = m.n('Mapping'); m.link(p, mp2.inputs[0]); mp2.inputs['Scale'].default_value = (1 / 113,) * 3; mp2.inputs['Rotation'].default_value = (0, 0, .5)
@@ -422,7 +429,7 @@ for k in range(640):
         a, r = rng.uniform(0, 2 * math.pi), rng.uniform(17, 28)
         x, y = 1 + r * math.cos(a), -5 + r * math.sin(a) * .95
         v = rng.uniform(2.6, 4.6); vx, vy, t0 = v * math.cos(a), v * math.sin(a), rng.uniform(.5, 1.3)
-        if -10 < y < 11 and abs(x) < 16: continue
+        if -10 < y < 15 and abs(x) < 17: continue
     elif k < 520:    # streets, fleeing outwards
         s = rng.integers(0, 10); r = rng.uniform(34, 185); a = (s + .0) * math.pi / 5 - .10 * math.sin(r * .05) * math.pi / 5 + rng.normal(0, 1.6) / r
         x, y = 1.0 * r * math.cos(a), r * math.sin(a); v = rng.uniform(2, 4.5); vx, vy, t0 = v * math.cos(a), v * math.sin(a), 0
@@ -437,8 +444,14 @@ for k in range(9):
     x, y = 1 + 25.5 * math.cos(a), -4 + 24 * math.sin(a); gz = float(L.ground(x, y))
     m = geo.Mesh(); m.tube([(0, 0, 0), (0, 0, 1.3)], .12, 6, 0); m.tube([(0, 0, 1.25), (0, 0, 1.5), (0, 0, 1.75)], [.25, .62, .7], 10, 0); m.tube([(0, 0, 1.7), (0, 0, 2.1), (.1, 0, 2.9)], [.55, .5, .03], 8, 1)
     obj('brazier', mesh_from('brazier', m, [M_char, M_flame]), C_land, (x, y, gz))
-    la = bpy.data.lights.new('brazier', 'POINT'); la.color, la.energy, la.shadow_soft_size = (1, .42, .12), 2600, .4
+    la = bpy.data.lights.new('brazier', 'POINT'); la.color, la.energy, la.shadow_soft_size = (1, .42, .12), 1700, .4
     lo = obj('brazier', la, C_land, (x, y, gz + 3.4)); lo.visible_camera = False
+
+# a burning street south of the square: low light that throws the horse's side view across the paving
+sil = bpy.data.lights.new('silhouette', 'SPOT'); sil.color, sil.shadow_soft_size = (1, .47, .15), .45
+sil.spot_size, sil.spot_blend = math.radians(40), .8
+sil_o = obj('silhouette', sil, C_land); sil_o.visible_camera = False
+SIL = 1.9e6
 
 # ------------------------------------------------------------------ horse
 _h = Mat('horse timber'); hc = objco(_h)
@@ -459,13 +472,18 @@ hme.polygons.foreach_set('use_smooth', np.asarray(hm.m) == 0)
 hob = obj('trojan horse', hme, C_land)
 hgz = float(L.ground(L.HORSE_POS[0], L.HORSE_POS[1] + 8)) + .25
 
+_p = np.array([L.HORSE_POS[0] + 2, L.HORSE_POS[1] - 74, hgz + 82])
+from mathutils import Vector
+sil_o.location = _p; sil_o.rotation_euler = Vector(np.array([L.HORSE_POS[0] + 1, L.HORSE_POS[1] + 12, hgz + 2]) - _p).to_track_quat('-Z', 'Y').to_euler()
+
 # ------------------------------------------------------------------ ocean
 g = np.fromfile(f'{A.work}/ocean/grid.f32', np.float32)
 NX, NY = int(g[0]), int(g[1]); xs, ys = g[2:2 + NX], g[2 + NX:]
 M_sea, foam_img, rip_img = water_mat()
-V = np.fromfile(f'{A.work}/ocean/{A.start:04d}_v.f32', np.float32).reshape(NY, NX, 3)
-sea = grid_mesh('sea', V, NX, NY, M_sea)
 X, Y = np.meshgrid(xs, ys)
+FLAT = np.stack([X, Y, X * 0], -1).astype(np.float32)
+sea_at = lambda fr: FLAT + np.fromfile(f'{A.work}/ocean/{fr:04d}_d.f16', np.float16).reshape(NY, NX, 3)
+sea = grid_mesh('sea', sea_at(F0), NX, NY, M_sea)
 sea.attributes.new('depth', 'FLOAT', 'POINT').data.foreach_set('value', np.where((np.abs(X) < 480) & (Y < 880), np.maximum(0, -L.ground(X, Y)), 20).astype(np.float32).ravel())
 far = np.maximum(np.maximum(L.smooth(120, 153, np.abs(X)), L.smooth(730, 782, Y)), 0)
 sea.attributes.new('far', 'FLOAT', 'POINT').data.foreach_set('value', far.astype(np.float32).ravel())
@@ -523,6 +541,8 @@ cy.samples, cy.use_adaptive_sampling, cy.adaptive_threshold, cy.adaptive_min_sam
 cy.use_denoising, cy.denoiser, cy.denoising_input_passes, cy.denoising_prefilter = True, 'OPENIMAGEDENOISE', 'RGB_ALBEDO_NORMAL', 'FAST'
 cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 3, 1, 2, 1, 4
 cy.caustics_reflective = cy.caustics_refractive = False
+if A.spp == 1:                                       # depth only, for the volume pass
+    cy.use_denoising = cy.use_adaptive_sampling = False; cy.max_bounces = 0
 cy.sample_clamp_indirect, cy.sample_clamp_direct, cy.use_light_tree = 3.0, 12.0, True
 S.render.use_persistent_data = True
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = L.W, L.H, A.scale
@@ -530,7 +550,7 @@ S.view_settings.view_transform = 'Raw' if 'Raw' in [i.name for i in bpy.types.Co
 S.view_layers[0].use_pass_z = True
 im = S.render.image_settings
 if hasattr(im, 'media_type'): im.media_type = 'MULTI_LAYER_IMAGE'
-im.file_format, im.color_depth = 'OPEN_EXR_MULTILAYER', '32'
+im.file_format, im.color_depth = 'OPEN_EXR_MULTILAYER', '16'      # depth stays 32 bit
 im.exr_codec = 'ZIP'
 
 
@@ -556,14 +576,15 @@ def pose(fr):
         ce.vertices.foreach_set('co', w_.ravel()); ce.update()
     for f, la, e in flames:
         k = heat[(fr + f['off']) % len(heat)] ** 1.5
-        if f.get('horse'): k *= .6 + 1.5 * float(L.smooth(1.9, 2.3, t))
+        if f.get('horse'): k *= .12 + 1.4 * float(L.smooth(1.8, 2.4, t))
         la.energy = e * k * (.92 + .16 * math.sin(t * 17 + f['off']) * math.sin(t * 11.3 + f['x']))
+    sil.energy = SIL * (heat[(fr + 13) % len(heat)] ** .7) * float(1 - L.smooth(2.4, 4.6, t) * .75)
     # distant lightning answers from ahead of the fleet
     fl = L.lightning(t)
     bg.inputs[1].default_value = SKY0 * (1 + 2.6 * fl)
     moon.energy = .58 * (1 + 1.3 * fl)
-    if fr < 78: return                                   # no water in frame yet
-    q = np.fromfile(f'{A.work}/ocean/{fr:04d}_v.f32', np.float32); sea.vertices.foreach_set('co', q); sea.update()
+    if fr < SEA0: return
+    sea.vertices.foreach_set('co', sea_at(fr).ravel()); sea.update()
     write_ripples(fr); rip_img.reload()
     foam_img.filepath = f'{A.work}/ocean/{fr:04d}_foam.tif'; foam_img.reload()
 
@@ -581,3 +602,5 @@ for fr in order:
     S.render.filepath = out[:-4] + '_tmp.exr'; bpy.ops.render.render(write_still=True)
     os.replace(out[:-4] + '_tmp.exr', out)
     print(f'FRAME {fr} pose {t1 - t0:.1f}s render {time.time() - t1:.1f}s', flush=True)
+if os.path.exists(RIPPLES):
+    os.remove(RIPPLES)

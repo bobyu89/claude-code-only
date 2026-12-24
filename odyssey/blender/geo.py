@@ -255,7 +255,6 @@ def citadel_wall(ground, rx=101, ry=90, n=34, seed=3):
 
 def horse():
     """Trojan horse as a smooth-union SDF, meshed with marching cubes. Faces +X, stands on a wheeled sledge."""
-    from skimage.measure import marching_cubes
     h = .17
     x, y, z = np.arange(-11.5, 14, h), np.arange(-4.6, 4.6, h), np.arange(1.2, 23.5, h)
     X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
@@ -296,8 +295,12 @@ def horse():
     w = -(X - 3.0) * .85 + (Z - 13.6) * .53
     tooth = .35 * np.abs(((u * .9) % 1) - .5)
     D = np.minimum(D, np.maximum.reduce([np.abs(Y) - .42, np.abs(w - 1.9 + .06 * (u - 4) ** 2) - 1.5 + tooth, np.abs(u - 4.1) - 4.9]))
-    v, f, _, _ = marching_cubes(D, 0, spacing=(h, h, h))
-    v += np.array([x[0], y[0], z[0]])
+    import openvdb                                    # ships with Blender
+    g = openvdb.FloatGrid(4 * h)
+    g.copyFromArray(np.clip(D, -4 * h, 4 * h).astype(np.float32))
+    v, f = g.convertToQuads(0.0)
+    v = v * h + np.array([x[0], y[0], z[0]])
+    f = f[:, ::-1]
     m = Mesh()
     m.add(v, f[:, ::-1], 0)
     for yy in np.arange(-3.6, 3.7, .72):
@@ -490,13 +493,14 @@ def tree(rng, kind=0):
 
 
 def rock(rng):
-    from scipy.spatial import ConvexHull
+    import bmesh
     p = rng.normal(0, 1, (60, 3))
     p /= np.linalg.norm(p, axis=1)[:, None]
     p *= rng.uniform(.72, 1.05, 60)[:, None] * (1.25, 1.0, .7)
-    h = ConvexHull(p)
-    F = []
-    for q, e in zip(h.simplices, h.equations):
-        a, b, c = p[q]
-        F.append(tuple(q) if np.dot(np.cross(b - a, c - a), e[:3]) > 0 else tuple(q[::-1]))
+    b = bmesh.new()
+    vs = [b.verts.new(q) for q in p]
+    b.verts.index_update()
+    F = [tuple(v.index for v in f.verts) for f in bmesh.ops.convex_hull(b, input=vs)['geom'] if isinstance(f, bmesh.types.BMFace)]
+    b.free()
+    F = [f if np.dot(np.cross(p[f[1]] - p[f[0]], p[f[2]] - p[f[0]]), p[list(f)].mean(0)) > 0 else f[::-1] for f in F]
     return Mesh().add(p, F, 0)

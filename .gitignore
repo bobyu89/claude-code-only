@@ -4,5 +4,4 @@ work/
 assets/
 *.exr
 *.blend
-testdata/
-local_test_out/
+kit/

@@ -4,8 +4,6 @@ World units are metres, Z up, +Y points from Troy out to sea.
 """
 import json, math, os, sys
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, gaussian_filter
-from scipy.interpolate import PchipInterpolator
 
 FPS, NF = 24, 240
 W, H = 1280, 720
@@ -19,7 +17,8 @@ _rng = np.random.default_rng(SEED)
 
 def _noise(shape, sigma, seed):
     n = np.random.default_rng(seed).standard_normal(shape)
-    n = gaussian_filter(n, sigma, mode='wrap')
+    fy, fx = np.fft.fftfreq(shape[0])[:, None], np.fft.rfftfreq(shape[1])[None]
+    n = np.fft.irfft2(np.fft.rfft2(n) * np.exp(-2 * (np.pi * sigma) ** 2 * (fx * fx + fy * fy)), shape)      # periodic Gaussian blur
     return n / n.std()
 
 
@@ -64,14 +63,29 @@ def ground(x, y):
 
 # ---------------------------------------------------------------- camera
 #        t     x     y      z    pitch  yaw   (pitch: 0 = straight down, 90 = horizon)
-KEYS = [(0.0, 10, -20, 292, 0, 34),
-        (2.1, 4, -10, 160, 2, 13),
-        (3.4, 0, 16, 136, 8, 4),
-        (4.8, -5, 124, 122, 22, -2),
-        (6.4, -4, 290, 102, 40, -3),
-        (8.0, -1, 392, 76, 58, 0),
-        (9.15, 1, 424, 58, 73, 1.8),
+KEYS = [(0.0, 9, -22, 262, 5, 30),
+        (1.0, 5, -20, 176, 7, 18),
+        (2.1, 2, -16, 134, 7, 9),
+        (3.4, 0, 16, 130, 10, 3),
+        (4.7, -5, 122, 124, 26, -2),
+        (6.0, -5, 262, 108, 46, -3),
+        (7.6, -2, 376, 80, 59, 0),
+        (9.1, 1, 425, 58, 73, 1.8),
         (10.0, 2, 440, 50, 77, 2.5)]
+
+
+def pchip(x, y, q):
+    """Monotone cubic interpolation (Fritsch-Carlson, same end rule as SciPy)."""
+    h, d = np.diff(x), np.diff(y) / np.diff(x)
+    m = np.zeros(len(x))
+    w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+    ok = d[1:] * d[:-1] > 0
+    m[1:-1][ok] = ((w1 + w2)[ok]) / (w1[ok] / d[:-1][ok] + w2[ok] / d[1:][ok])
+    for i, a, b, ha, hb in ((0, d[0], d[1], h[0], h[1]), (-1, d[-1], d[-2], h[-1], h[-2])):
+        e = ((2 * ha + hb) * a - ha * b) / (ha + hb)
+        m[i] = 0 if e * a <= 0 else 3 * a if a * b < 0 and abs(e) > 3 * abs(a) else e
+    i = np.clip(np.searchsorted(x, q, 'right') - 1, 0, len(h) - 1); t = (q - x[i]) / h[i]
+    return y[i] * (1 + 2 * t) * (1 - t) ** 2 + m[i] * h[i] * t * (1 - t) ** 2 + y[i + 1] * t * t * (3 - 2 * t) + m[i + 1] * h[i] * t * t * (t - 1)
 
 
 def camera():
@@ -79,11 +93,12 @@ def camera():
     pad = 48
     t = (np.arange(-pad, NF + pad)) / FPS
     tc = np.clip(t, 0, 10)
-    v = np.stack([PchipInterpolator(k[:, 0], k[:, i])(tc) for i in range(1, 6)], 1)
+    v = np.stack([pchip(k[:, 0], k[:, i], tc) for i in range(1, 6)], 1)
     # continue the end velocities through the padding so smoothing does not stall at the ends
     v[:pad] = v[pad] + (v[pad + 1] - v[pad]) * np.arange(-pad, 0)[:, None]
     v[pad + NF:] = v[pad + NF - 1] + (v[pad + NF - 1] - v[pad + NF - 2]) * np.arange(1, pad + 1)[:, None]
-    v = gaussian_filter1d(v, 9, axis=0)[pad:pad + NF]
+    g = np.exp(-.5 * (np.arange(-36, 37) / 9) ** 2)
+    v = np.stack([np.convolve(c, g / g.sum(), 'same') for c in v.T], 1)[pad:pad + NF]
     # impact shake when the horse lands
     tt = np.arange(NF) / FPS
     e = np.where(tt > HORSE_T1, np.exp(-(tt - HORSE_T1) * 5.0), 0)
@@ -200,6 +215,6 @@ def export(path):
 
 
 if __name__ == '__main__':
-    c = export(sys.argv[1])
+    c = export((sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])[0])
     sp = np.linalg.norm(np.diff(c[:, :3], axis=0), axis=1) * FPS
     print('camera speed m/s min/max', sp.min().round(1), sp.max().round(1))
