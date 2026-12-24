@@ -26,6 +26,10 @@ pip install -r requirements.txt      # Python 3.13
 4 核心 CPU 約需 3 小時。Blender 算圖可中斷續跑；改了場景後，請先移走 `work/beauty`。
 要改運鏡就編輯 `layout.py` 的 `KEYS`。
 
+## 在自己的電腦試算
+
+`local_test.py` 用 CPU 算三格（40、66、210），並和雲端機器比較速度。它需要一格海洋模擬資料 `testdata/`；這份資料不在 repo 裡，另外打包提供。
+
 ## 素材
 
 貼圖與天空 HDRI 來自 [Poly Haven](https://polyhaven.com)，授權為 CC0。模型、模擬、配樂都由本專案的程式產生。
