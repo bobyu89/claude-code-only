@@ -1,7 +1,8 @@
 """Giants (P3) and the Cyclops' face with the stake and its five bearers (shot 2B).   import props_beings as B   (numpy only at the top)
 
-    g = B.giant(K, c, pose, h=55, at=(0, -3, 25), yaw=0)      pose: 'stand', a mix {'up': .7, 'stoop': .3}, or a function of t that returns one of them
+    g = B.giant(K, c, pose, h=55, at=(0, -3, 25), broad=1.3)  pose: stand, up, stoop, throw, crouch, a mix {'up': .7, 'stoop': .3}, or a function of t that returns one of them
     e = B.cyclops(K, c)                                       everything of shot 2B; eye at the origin, face up, forehead towards +Y; frames are film/BIBLE.md's 88-159
+    The segment adds: K.sky(strength=.05), GRADES = {n: dict(exposure=B.exposure)}, volumes -> B.air(t), sparks -> B.embers(n), FADES to white from f156.5 to f159.5
 """
 import math
 import numpy as np
@@ -52,9 +53,9 @@ def skin_tile(n=1024, seed=4):
     def plates(k, sx, wd, sd, wp):
         p = np.random.default_rng(sd).uniform(.08, .92, (k, k, 2)).astype(np.float32); a, b, c = _worley((u[0] * k + w[0] * k * wp).astype(np.float32), (u[1] * k + w[1] * k * wp).astype(np.float32), k, p)
         return 1 - np.exp(-((b - a) / wd) ** 1.3), a, c
-    h1, a, c = plates(30, 1, .20, 1, .05); h2, *_ = plates(71, 1, .26, 2, .03); h3, *_ = plates(150, 1, .4, 3, .02); g, d, e = plates(23, 1, .3, 9, .04)
+    h1, a, c = plates(30, 1, .20, 1, .05); h2, *_ = plates(71, 1, .26, 2, .03); g, d, e = plates(23, 1, .3, 9, .04)
     pick = np.random.default_rng(5).random(23 * 23)[e]; pore = np.exp(-(d / (.07 + .09 * pick)) ** 2) * (pick > .35); tone = np.random.default_rng(6).random(900)[c]
-    h = .50 * h1 + .24 * h2 + .10 * h3 + .16 * tone * h1 - .55 * pore
+    h = .52 * h1 + .28 * h2 + .16 * tone * h1 - .55 * pore
     return (h - h.min()) / (h.max() - h.min()), pore
 
 
@@ -94,8 +95,8 @@ class face:
         g = lambda x, y, a, b: np.exp(-((X - x) / a) ** 2 - ((Y - y) / b) ** 2)
         yb = 2.05 - .085 * X ** 2 * ss(5, 2, np.abs(X)) + .10 * X * np.exp(-(X / 2.5) ** 2)                                         # brow ridge, higher on the right
         z = -.56 + .92 * np.exp(-(X / 3.6) ** 4) * np.exp(-np.abs((Y - yb) / np.where(Y > yb, 1.15, .62)) ** 2.0) + .62 * ss(1.9, 3.2, Y) * np.exp(-(X / 4.4) ** 4)
-        nx = X - .10 * ss(-1.5, -3.2, Y) + .06 * ss(-3.0, -4.4, Y); z += 1.70 * ss(-1.15, -4.7, Y) ** 1.1 * ss(-6.0, -5.0, Y) * np.exp(-np.abs(nx / (.60 + .10 * np.maximum(-Y - 1.5, 0) + .10 * np.exp(-((Y + 2.9) / .5) ** 2))) ** 2.0)      # nose, once broken
-        z += .45 * g(.06, -4.75, .62, .62) + .75 * (g(-.92, -4.95, .36, .48) + g(.98, -4.9, .36, .48)) - .30 * (g(-1.30, -4.6, .22, .6) + g(1.36, -4.55, .22, .6))
+        nx = X - .10 * ss(-1.5, -3.2, Y) + .06 * ss(-3.0, -4.4, Y); z += (1.02 * ss(-1.15, -3.3, Y) + .42 * ss(-3.0, -4.9, Y)) * ss(-6.0, -4.9, Y - .55 * nx ** 2) * np.exp(-np.abs(nx / (.40 + .55 * ss(-1.4, -4.9, Y) + .12 * np.exp(-((Y + 2.9) / .45) ** 2))) ** 2.3)      # nose, once broken
+        z += .38 * g(.06, -4.75, .55, .55) + .62 * (g(-.95, -4.80, .36, .46) + g(1.01, -4.75, .36, .46)) - .45 * (g(-.55, -5.35, .22, .16) + g(.62, -5.32, .22, .16)) - .30 * (g(-1.30, -4.6, .22, .6) + g(1.36, -4.55, .22, .6))
         z += .60 * (g(-3.0, -2.0, 1.5, 1.15) + g(3.1, -1.9, 1.5, 1.2)) - .20 * (g(-1.15, -1.75, .55, .8) + g(1.15, -1.75, .55, .8)) - .10 * g(1.9, .1, .7, .8) - .06 * g(-1.9, .2, .7, .8)
         side = np.maximum(np.abs(X) - 3.9, 0); z -= np.where(X > 0, .20 * side ** 2, .09 * side ** 2 * ss(-8.5, -5, X) + 1.1 * ss(-5, -7, X)); z -= .10 * np.maximum(Y - 4.2, 0) ** 2 + .13 * np.maximum(-Y - 5.5, 0) ** 2
         ridge = np.exp(-np.abs((Y + .7 + .04 * (X + 8)) / 2.1) ** 3); r = ss(-4.8, -7.5, X)                                        # rock on which he lies, with the runners' path
@@ -129,7 +130,7 @@ class face:
 
     def fur(s, X, Y):
         """0..1: how much hair and beard covers the head and the rock around it."""
-        w = .6 * noise(X, Y, 2.5, 61, 4); path = np.abs(Y + .7 + .04 * (X + 8)) + w; a = ss(1.35, 2.3, path) * ss(-4.0, -4.8, X); b = ss(.90, 1.12, np.hypot(X / np.where(Y > 0, 5.2, 4.9 - .35 * np.minimum(-Y, 2)), Y / np.where(Y > 0, 5.5, 4.75)) + .08 * w) * np.maximum(ss(1.15, 1.7, np.abs(X)), np.maximum(Y > 0, ss(-5.5, -5.9, Y)))
+        w = .6 * noise(X, Y, 2.5, 61, 4); path = np.abs(Y + .7 + .04 * (X + 8)) + w; a = ss(1.35, 2.3, path) * ss(-4.0, -4.8, X); b = ss(.90, 1.12, np.hypot(X / np.where(Y > 0, 5.2, 4.9 - .35 * np.minimum(-Y, 2)), Y / np.where(Y > 0, 5.5, 4.75)) + .08 * w) * np.maximum(ss(1.15, 1.7, np.abs(X)), np.maximum(Y > 0, ss(-5.35, -5.75, Y - .35 * X ** 2)))
         return np.maximum(a, b * np.maximum(ss(-5.6, -4.4, X), ss(.9, 1.5, path))) * ss(2.7, 3.5, np.hypot(X - HEARTH[0], Y - HEARTH[1]))
 
     def ball(s, X, Y, gz=(0, 0)):
@@ -155,7 +156,7 @@ class face:
     def masks(s):
         X, Y, S = s.X, s.Y, s.S; e = np.hypot(X / (W + .3), Y / .95); rim = np.zeros(X.shape, np.float32); n0, k = s.n0, s.K; g = (s.g > 0) * np.minimum(s.g * 5, 1)
         rim[n0:n0 + 2 * k] = g; rim = np.maximum(rim, .8 * g * np.exp(-(S / .035) ** 2)); nz = np.exp(-(X / 1.1) ** 2) * ss(-1.7, -3.6, Y)
-        red = np.clip(.75 * np.exp(-(S / .22) ** 2) * g + .45 * ss(1.35, .8, e) + .5 * nz + .25 * noise(X, Y, .8, 51, 4), 0, 1); dark = np.clip(.75 * np.exp(-((e - 1.05) / .42) ** 2) + .25 * noise(X, Y, 1.4, 52, 4) + .55 * ss(1.0, 1.7, Y) * ss(3.0, 2.2, Y) * np.exp(-(X / 3.2) ** 4), 0, 1)
+        red = np.clip(.75 * np.exp(-(S / .22) ** 2) * g + .45 * ss(1.35, .8, e) + .5 * nz + .25 * noise(X, Y, .8, 51, 4), 0, 1); dark = np.clip(.45 * ss(1.1, .7, e) * (S > .1) + .75 * np.exp(-((e - 1.05) / .42) ** 2) + .25 * noise(X, Y, 1.4, 52, 4) + .55 * ss(1.0, 1.7, Y) * ss(3.0, 2.2, Y) * np.exp(-(X / 3.2) ** 4), 0, 1)
         return dict(rim=rim, red=red, dark=dark, cut=s.cut, scar=s.scar, rock=ss(-5.2, -7.2, X + .5 * noise(X, Y, 1.2, 53, 3)) * np.ones_like(Y), oil=ss(2.4, .7, e), fur=s.fur(X, Y))
 
 
@@ -187,8 +188,8 @@ def skin_mat(K):
     ro = m.hsv(m.tex('aerial_rocks_02', 'Diffuse', p, 7), s=.35, v=.24); c = m.mix(rock, c, m.mix(m.ramp(m.noise(p, .9, 6, .6), .35, .7), m.mix(1, ro, (1.0, .72, .52), 'MULTIPLY'), (.030, .022, .018))); c = m.mix(m.mul(m.at('fur'), .82), c, (.020, .012, .008))
     ruf = m.add(.50, m.mul(hh, -.10), m.mul(oil, -.10), m.mul(m.noise(p, 2.3, 4), .14), m.mul(rim, -.30), m.mul(rock, .3))
     b['Subsurface Weight'].default_value = 1; b['Subsurface Radius'].default_value = (1, .36, .20); b['Subsurface Scale'].default_value = .055; m.b.subsurface_method = 'BURLEY'; m.setv(b['Subsurface Weight'], m.math('SUBTRACT', 1, rock))
-    m.setv(b['Coat Roughness'], m.add(.34, m.mul(rim, -.24))); m.setv(b['Coat Weight'], m.add(m.mul(oil, .20), m.mul(rim, .75)))
-    ht = m.add(m.mul(hh, m.math('SUBTRACT', 1, m.mul(rim, .85)), m.math('SUBTRACT', 1, rock), .034), m.mul(m.noise(p, 6, 5, .65), .034), m.mul(m.noise(p, 1.9, 5, .6), .05), m.mul(m.tex('aerial_rocks_02', 'Displacement', p, 7), rock, .35)); m.bump(ht, 1.0, 1.0)
+    m.setv(b['Coat Roughness'], m.add(.29, m.mul(rim, -.19))); m.setv(b['Coat Weight'], m.add(m.mul(oil, .34), m.mul(rim, .66)))
+    ht = m.add(m.mul(hh, m.math('SUBTRACT', 1, m.mul(rim, .85)), m.math('SUBTRACT', 1, rock), .034), m.mul(m.noise(p, 5, 3, .6), .030), m.mul(m.noise(p, 1.9, 5, .6), .05), m.mul(m.tex('aerial_rocks_02', 'Displacement', p, 7), rock, .35)); m.bump(ht, 1.0, 1.0)
     return m.done(c, ruf)
 
 
@@ -204,8 +205,8 @@ class eye:
         a = np.linspace(0, 2 * math.pi, 49)[:-1]; K.obj('pupil', K.mesh('pupil', (np.stack([.5 * np.cos(a), .5 * np.sin(a), a * 0 + s.zr - .20], 1), [tuple(range(48))]), [K.plain('pupil', (.002, .001, .001), 1)]), c, parent=s.o)
 
     def iris(s, rp):
-        T, U = np.meshgrid(s.th, s.u); wob = 1 + .018 * np.sin(3 * T + 1) + .012 * np.sin(7 * T); r = rp * wob * (1 - U) + (RI + .045) * U; fib = s.fibre if hasattr(s, 'fibre') else 0
-        z = s.zr - .155 + .13 * U ** 1.6 - .05 * np.exp(-(U / .06) ** 2) + .020 * np.exp(-((U - .30) / .07) ** 2) + .012 * np.sin(U * 26 * (.6 + rp)) * ss(.45, .7, U) * ss(1, .9, U)      # dish: light from the left gathers on the right, as in a real eye
+        T, U = np.meshgrid(s.th, s.u); wob = 1 + .018 * np.sin(3 * T + 1) + .012 * np.sin(7 * T); r = rp * wob * (1 - U) + (RI + .085) * U; fib = s.fibre if hasattr(s, 'fibre') else 0
+        z = s.zr - .155 + .115 * U ** 1.6 - .07 * ss(.84, 1, U) - .05 * np.exp(-(U / .06) ** 2) + .020 * np.exp(-((U - .30) / .07) ** 2) + .012 * np.sin(U * 26 * (.6 + rp)) * ss(.45, .7, U) * ss(1, .9, U)      # dish: light from the left gathers on the right, as in a real eye
         return np.stack([r * np.cos(T), r * np.sin(T), z], -1)
 
     def colour(s):
@@ -259,9 +260,10 @@ def hair_mat(K, name, melanin=.9, red=.6, rough=.32, tint=None):
 # A pose is a set of directions for the bones: x to his right, y forward, z up. Limbs are given for the right side; 'l' + name overrides the left.
 POSES = dict(
     stand=dict(spine=(0, .03, 1), head=(0, .10, 1), arm=(.50, -.04, -1), fore=(.22, .38, -1), thigh=(.24, .06, -1), shin=(.12, -.08, -1), lthigh=(.20, -.02, -1), lshin=(.14, -.12, -1)),
-    up=dict(spine=(.02, -.10, 1), head=(0, .34, 1), arm=(.78, .10, .62), fore=(-.20, .16, 1), thigh=(.36, .20, -1), shin=(.16, -.16, -1), lthigh=(.34, -.10, -1), lshin=(.22, -.24, -1)),
+    up=dict(spine=(.02, -.10, 1), head=(0, .34, 1), arm=(.95, .10, .42), fore=(-.62, .16, 1), thigh=(.50, .22, -1), shin=(.10, -.18, -1), lthigh=(.46, -.10, -1), lshin=(.20, -.24, -1)),
+    lift=dict(spine=(.02, -.10, 1), head=(0, .34, 1), arm=(.86, .12, .66), fore=(-.86, .16, .80), thigh=(.50, .22, -1), shin=(.10, -.18, -1), lthigh=(.46, -.10, -1), lshin=(.20, -.24, -1)),
     stoop=dict(spine=(.05, .80, .52), head=(0, 1, .25), arm=(.34, .42, -.85), fore=(-.10, .30, -1), thigh=(.42, .52, -.80), shin=(.16, -.46, -.90), lthigh=(.36, .30, -.90), lshin=(.20, -.50, -.90)),
-    throw=dict(spine=(-.10, .52, .86), head=(0, .62, .8), twist=22, arm=(.30, 1, .18), fore=(-.12, 1, -.22), larm=(.62, .55, .20), lfore=(.10, 1, -.05), thigh=(.18, .55, -.84), shin=(.08, -.12, -1), lthigh=(.26, -.44, -.90), lshin=(.12, -.62, -.80)),
+    throw=dict(spine=(-.22, .34, .92), head=(-.1, .5, .85), twist=26, arm=(.72, .55, .62), fore=(.42, .70, .72), larm=(.95, -.25, -.30), lfore=(.70, .25, -.75), thigh=(.40, .50, -.84), shin=(.10, -.16, -1), lthigh=(.56, -.34, -.86), lshin=(.30, -.52, -.82)),
     crouch=dict(spine=(0, .72, .70), head=(0, .6, .8), arm=(.40, .55, -.72), fore=(-.05, .70, -.72), thigh=(.50, .78, -.36), shin=(.10, -.62, -.78), lthigh=(.46, .66, -.55), lshin=(.12, -.70, -.72)))
 SIDED = ('arm', 'fore', 'thigh', 'shin')
 
@@ -286,7 +288,7 @@ def ik(a, target, l1, l2, pole):
 def skeleton(p, grab=None):
     """Joints of a man of height 1 standing with his lowest foot on z = 0. grab: {'R': point, 'L': point} for the hands (same frame, from the hip)."""
     p = pose(p); S = _u(p['spine']); hip = np.zeros(3); fwd = _u(np.array([0, 1, 0]) - S * S[1]); rt = np.cross(fwd, S); a = math.radians(p.get('twist', 0)); rt, fwd = rt * math.cos(a) + fwd * math.sin(a), fwd * math.cos(a) - rt * math.sin(a); J = dict(hip=hip, belly=hip + S * .10, chest=hip + S * .215, neck=hip + S * .315)
-    J['head'] = J['neck'] + _u(_u(p['head']) * .75 + S * .25) * .095; J['axes'] = (rt, fwd, S); J['face'] = _u(np.cross(S * .3 + _u(p['head']) * .7, rt) * -1)
+    J['head'] = J['neck'] + _u(_u(p['head']) * .75 + S * .25) * .095; J['axes'] = (rt, fwd, S); J['face'] = _u(np.cross(S * .3 + _u(p['head']) * .7, rt))
     for s, sx in (('R', 1), ('L', -1)):
         g = lambda b: _u(np.array(p.get('l' + b, p[b]) if sx < 0 else p[b], float) * (sx, 1, 1)); sh = J['chest'] + S * .062 + rt * sx * .124; up = np.array(g('arm')); sh = sh + S * .035 * max(up[2], 0)
         if grab: J['elbow' + s], J['hand' + s] = ik(sh, np.asarray(grab[s]), .165, .150, (sx * .7, -.35, -.6))
@@ -333,9 +335,9 @@ def body(J, bulk=1.0, spread=.5):
 
 def hide(J, bulk=1.0, seed=1, n=34, long=.15):
     """Ragged kilt that follows the thighs."""
-    r = np.random.default_rng(seed); a = np.arange(n) / n * 2 * math.pi; rt, fw, S = J['axes']; h = J['hip']; P = []; tR, tL = _u(J['kneeR'] - J['hipR']), _u(J['kneeL'] - J['hipL'])
-    for j, (u, w, dp) in enumerate(((-.3, .088, .066), (0, .096, .074), (.35, .110, .090), (.7, .122, .104), (1, .130, .114))):
-        k = .5 + .5 * np.cos(a); d = _u(np.array([0, 0, -1.])) ; dr = tR * k[:, None] + tL * (1 - k[:, None]); jag = 1 + (j == 4) * (r.uniform(-.35, .42, n) * np.where(np.arange(n) % 2, 1, -.6)); P.append(h + S * .03 + dr * (long * u * jag)[:, None] + rt * (np.cos(a) * w * bulk)[:, None] + fw * (np.sin(a) * dp * bulk)[:, None] + d * 0)
+    r = np.random.default_rng(seed); a = np.arange(n) / n * 2 * math.pi; rt, fw, S = J['axes']; h = J['hip']; P = []; tR, tL = _u(J['kneeR'] - J['hipR']), _u(J['kneeL'] - J['hipL']); bend = np.clip(1 + S @ _u(tR + tL), 0, 1) * np.clip(-np.sin(a), 0, 1)[:, None]
+    for j, (u, w, dp) in enumerate(((-.3, .084, .064), (0, .092, .072), (.35, .102, .084), (.7, .108, .092), (1, .112, .098))):
+        k = .5 + .5 * np.cos(a); dr = tR * k[:, None] + tL * (1 - k[:, None]); jag = 1 + (j == 4) * (r.uniform(-.2, .75, n) * np.where(np.arange(n) % 2, 1, -.6)); P.append(h + S * .03 + dr * (long * u * jag)[:, None] + rt * (np.cos(a) * w * bulk)[:, None] + fw * (np.sin(a) * dp * bulk)[:, None] - (S * 1.0 + fw * .15) * bend * max(math.sin(min(u, 1) * 1.9), 0) * .115)
     F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(4) for i in range(n)]; return np.concatenate(P), F
 
 
@@ -345,29 +347,30 @@ def mane(J, n=70, seed=2, beard=True, size=1.0):
     for i in range(n):
         b = beard and i % 3 == 0
         if b: x = r.uniform(-1, 1); d = _u(rt * x * .8 + f * (.75 - .5 * abs(x)) - up * r.uniform(.4, 1.0)); p = hd + rt * x * .030 + f * .022 * (1 - x * x) - up * .030; g = _u(d + f * .1 + np.array([0, 0, -1.1])); L = r.uniform(.035, .070)
-        else: th = r.uniform(0, 2 * math.pi); u = r.uniform(-.35, 1); d = _u(rt * math.cos(th) * math.sqrt(1 - u * u * .98) - f * (.25 + .7 * abs(math.sin(th))) * math.sqrt(1 - u * u * .98) + up * u); p = hd + d * .044 + up * .012; g = _u(d * .75 - f * .35 + np.array([0, 0, -.75]) + r.normal(0, .3, 3)); L = r.uniform(.040, .085)
-        L *= size; _loft(V, F, [p - d * .012, p + d * .012, p + d * .018 + g * L * .5, p + d * .02 + g * L * .8 + r.normal(0, .006, 3), p + d * .022 + g * L], [.018, .019, .014, .008, .001], [.014, .014, .010, .006, .001], _u(np.cross(d, g) + 1e-3), 6)
+        else: th = r.uniform(0, 2 * math.pi); u = r.uniform(-.35, 1); d = _u(rt * 1.25 * math.cos(th) * math.sqrt(1 - u * u * .98) - f * (.25 + .7 * abs(math.sin(th))) * math.sqrt(1 - u * u * .98) + up * u); p = hd + d * .044 + up * .012; g = _u(d * .85 - f * .30 - up * .55 + np.array([0, 0, -.25]) + r.normal(0, .30, 3)); L = r.uniform(.045, .105) * (1 - .6 * float(ss(.2, .9, u)))
+        L *= size * (1 - .6 * float(ss(-.1, .5, g[2]))); _loft(V, F, [p - d * .012, p + d * .012, p + d * .018 + g * L * .5, p + d * .02 + g * L * .8 + r.normal(0, .006, 3), p + d * .022 + g * L], [.018, .019, .014, .008, .001], [.014, .014, .010, .006, .001], _u(np.cross(d, g) + 1e-3), 6)
     return np.concatenate(V), F
 
 
 class giant:
     """P3. A powerful man h metres tall, his feet at `at`; looks towards +Y, turned by yaw degrees (counter-clockwise).
-    pose: see the top of the file. .hands(t): world points of both hands, .hold(t): the point between them, for the rock he carries."""
+    pose: see the top of the file. .hands(t): world points of both hands, .hold(t): the point between them, for the rock he carries
+    (above his head the hands are .34 h * broad apart; centre a rock of that width .14 h above the point). broad: widens him; a shadow under a low sun is stretched lengthwise and looks thin without 1.3 at 33 degrees."""
 
-    def __init__(s, K, c, pose='stand', h=55.0, at=(0, 0, 0), yaw=0.0, bulk=1.12, spread=.6, voxel=170, skin=None, cloth=None, hair=None, seed=1, grab=None, locks=70, dress=.15, update=True):
-        s.K, s.c, s.p, s.h, s.bulk, s.spread, s.grab, s.seed, s.locks, s.dress = K, c, pose, h, bulk, spread, grab, seed, locks, dress; s.at, s.yaw = at, yaw; J = s.joints(0); V, F = body(J, bulk, spread); s.o = K.obj('giant', None, c)
+    def __init__(s, K, c, pose='stand', h=55.0, at=(0, 0, 0), yaw=0.0, bulk=1.24, broad=1.0, spread=.6, voxel=170, skin=None, cloth=None, hair=None, seed=1, grab=None, locks=96, dress=.115, update=True):
+        s.K, s.c, s.p, s.h, s.bulk, s.spread, s.grab, s.seed, s.locks, s.dress = K, c, pose, h, bulk, spread, grab, seed, locks, dress; s.at, s.yaw, s.broad = at, yaw, broad; J = s.joints(0); V, F = body(J, bulk, spread); s.o = K.obj('giant', None, c)
         s.me = K.mesh('giant', (V * h, F), [skin or giant_skin(K, h)], True); o = K.obj('giant body', s.me, c, parent=s.o); m = o.modifiers.new('fuse', 'REMESH'); m.mode, m.voxel_size, m.use_smooth_shade = 'VOXEL', h / voxel, True; m = o.modifiers.new('soft', 'SMOOTH'); m.factor, m.iterations = .5, 4
         V, F = hide(J, bulk, seed, long=dress); s.kilt = K.mesh('hide', (V * h, F), [cloth or hide_mat(K, h)], True); K.obj('hide', s.kilt, c, parent=s.o); V, F = mane(J, locks, seed + 1); s.hair = K.mesh('mane', (V * h, F), [hair or K.plain('mane', (.022, .014, .010), .7)], True); K.obj('mane', s.hair, c, parent=s.o)
         if update: K.UPDATE.append(s)
 
     def joints(s, t): p = s.p(t) if callable(s.p) else s.p; return skeleton(p, s.grab(t) if s.grab else None)
     def place(s, t): return np.array(s.at(t) if callable(s.at) else s.at, float), math.radians(s.yaw(t) if callable(s.yaw) else s.yaw)
-    def world(s, q, t): a, y = s.place(t); q = np.asarray(q) * s.h; return a + np.array([q[0] * math.cos(y) - q[1] * math.sin(y), q[0] * math.sin(y) + q[1] * math.cos(y), q[2]])
+    def world(s, q, t): a, y = s.place(t); q = np.asarray(q) * s.h * (s.broad, 1, 1); return a + np.array([q[0] * math.cos(y) - q[1] * math.sin(y), q[0] * math.sin(y) + q[1] * math.cos(y), q[2]])
     def hands(s, t): J = s.joints(t); return s.world(J['handR'], t), s.world(J['handL'], t)
     def hold(s, t): a, b = s.hands(t); return (a + b) / 2
 
     def update(s, t, view=None):
-        J = s.joints(t); a, y = s.place(t); s.o.location, s.o.rotation_euler = a, (0, 0, y); key_ = np.concatenate([np.ravel(v) for v in J.values()])
+        J = s.joints(t); a, y = s.place(t); s.o.location, s.o.rotation_euler, s.o.scale = a, (0, 0, y), (s.broad, 1, 1); key_ = np.concatenate([np.ravel(v) for v in J.values()])
         if hasattr(s, 'last') and np.allclose(key_, s.last): return
         s.last = key_
         for me, V in ((s.me, body(J, s.bulk, s.spread)[0]), (s.kilt, hide(J, s.bulk, s.seed, long=s.dress)[0]), (s.hair, mane(J, s.locks, s.seed + 1)[0])): s.K.move(me, V * s.h)
@@ -399,7 +402,7 @@ class cyclops:
     def hair(s):
         K, c, F = s.K, s.c, s.F; s.V0 = F.shape(140); r = np.random.default_rng(8); mt = hair_mat(K, 'brow hair', .36, .5, .28)
         n = 7500; t = r.uniform(-1, 1, n); x = 3.05 * np.sign(t) * np.abs(t) ** .9; yb = 2.05 - .085 * x ** 2 + .10 * x * np.exp(-(x / 2.5) ** 2); y = yb + .10 * noise(x, x * 0, .8, 71, 3) + .06 + r.normal(0, .30, n) * (1.15 - .75 * np.abs(t)) * r.choice([1, 1, 1, 1.9], n); keep = r.random(n) < (y > yb - .50) * ss(-1.9, -.6, noise(x, y, .5, 72, 3)) - .6 * np.exp(-((x + 1.98) / .05) ** 2); x, y, t = x[keep], y[keep], t[keep]
-        o = np.lexsort((np.round(y * 7), np.round(x * 7))); x, y, t = x[o], y[o], t[o]; n = len(x); z = s.ground(x, y); L = r.uniform(.45, 1.25, n) * r.choice([1, 1, 1.35], n) * (1 - .30 * np.abs(t)); a = np.radians(90 - 66 * np.tanh(x * 1.6) + 24 * noise(x, y, .7, 73, 2) + r.normal(0, 15, n)); e = r.uniform(.15, 1.0, n)
+        o = np.lexsort((np.round(y * 7), np.round(x * 7))); x, y, t = x[o], y[o], t[o]; n = len(x); z = s.ground(x, y); L = r.uniform(.45, 1.25, n) * r.choice([1, 1, 1.35], n) * (1 - .30 * np.abs(t)) * (1 - .55 * np.exp(-(x / .45) ** 2)); a = np.radians(90 - 66 * np.tanh(x * 1.6) + 24 * noise(x, y, .7, 73, 2) + r.normal(0, 15, n)); e = r.uniform(.15, 1.0, n)
         d = np.stack([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e)], 1) * L[:, None]; root = np.stack([x, y, z - .02], 1); strands(K, c, 'brow', root, root + d, r.uniform(.004, .0095, n), mt, 9, .07, (0, -.12, -.22), (9, .55), 3, s.root)
         n = 4200; x, y = r.uniform(-22, 9.5, n), r.uniform(-9.5, 9.5, n)                     # hair and beard in tufts: from 15 m a wood on a slope
         fur = F.fur(x, y); ok = r.random(n) < fur; x, y = x[ok], y[ok]; k = len(x); fur = fur[ok]; m = 26; z = s.ground(x, y)
@@ -407,7 +410,7 @@ class cyclops:
         out = np.stack([x * .10 + r.normal(0, .28, k), y * .10 + r.normal(0, .28, k), np.ones(k)], -1); top = root * (1, 1, 1) + out[:, None] * ln[..., None]; top[..., :2] -= np.stack([rx, ry], -1) * (.6 + 1.0 * r.random((k, m, 1))); strands(K, c, 'forest', root.reshape(-1, 3), top.reshape(-1, 3), r.uniform(.008, .020, k * m), hair_mat(K, 'beard', .22, .5, .30), 7, .18, (0, 0, -.12), None, 6, s.root, 1.1)
         n = 4500; x, y = r.uniform(-4.6, 4.6, n), r.uniform(-3.6, 3.4, n); k = np.hypot(x / 1.7, y / 1.35) > 1; x, y = x[k], y[k]; n = len(x); z = s.ground(x, y); a = np.arctan2(y, x) + r.normal(0, .5, n); L = r.uniform(.05, .15, n)
         strands(K, c, 'down', np.stack([x, y, z - .005], 1), np.stack([x + L * np.cos(a), y + L * np.sin(a), z + L * r.uniform(.3, .8, n)], 1), r.uniform(.0018, .0034, n), hair_mat(K, 'down', .35, .4, .3), 5, .03, (0, 0, -.04), None, 9, s.root)
-        s.lash = [(mt, side, r.uniform(-.96, .96, k), r.normal(0, 1, (k, 4))) for side, k in ((1, 165), (-1, 84))]; s.lo = []
+        black = hair_mat(K, 'lashes', .90, .5, .25); s.lash = [(black, side, r.uniform(-.96, .96, k), r.normal(0, 1, (k, 4))) for side, k in ((1, 165), (-1, 84))]; s.lo = []
 
     def lashes(s, V, o):
         """Rebuilt from the lid margin in every picture."""
@@ -423,7 +426,7 @@ class cyclops:
         K, c = s.K, s.c; import geo
         s.st = K.obj('stake', None, c); m = geo.Mesh(); z = np.linspace(0, -8, 60); r = np.where(z > -1.2, .045 + .095 * np.clip(-z / 1.2, 0, 1) ** .7, .14 + .009 * -z) * (1 + .07 * np.sin(z * 9) + .05 * np.sin(z * 23 + 1)); rr = np.random.default_rng(2)
         m.tube(np.stack([z, .05 * np.sin(z * 1.1), .04 * np.sin(z * .7 + 1)], 1), r, 28, 0); me = K.mesh('stake', m, [s.wood()], True); K.obj('stake', me, c, parent=s.st)
-        s.tip = K.point(c, (-.25, .0, .45), 170, (1, .52, .20), .22, parent=s.st); s.fill = K.point(c, (-6, 3.5, 9), 420, (1, .50, .22), 3.0); s.fill.visible_glossy = False; s.flame = K.obj('flame reflected in the eye', K.mesh('flame', _flame(), [K.plain('flame', (0, 0, 0), 1, 0, (1, .40, .10), 9)]), c, (HEARTH[0], HEARTH[1], .3)); s.flame.visible_camera = s.flame.visible_diffuse = s.flame.visible_shadow = False
+        s.tip = K.point(c, (-.25, .0, .45), 170, (1, .52, .20), .22, parent=s.st); s.fill = K.point(c, (-6, 3.5, 9), 420, (1, .50, .22), 3.0); s.fill.visible_glossy = False; s.cold = K.point(c, (7, 7, 5), 130, (.38, .58, 1), 1.2); s.cold.visible_glossy = False; s.flame = K.obj('flame reflected in the eye', K.mesh('flame', _flame(), [K.plain('flame', (0, 0, 0), 1, 0, (1, .40, .10), 9)]), c, (HEARTH[0], HEARTH[1], .3)); s.flame.visible_camera = s.flame.visible_diffuse = s.flame.visible_shadow = False
 
     def men(s):
         K, c = s.K, s.c; s.team = []; sk = K.Mat('sweating skin'); p = sk.objco(); sk.bump(sk.noise(p, 9, 5), .5, .03); sk.b.inputs['Coat Weight'].default_value = .4; sk.b.inputs['Coat Roughness'].default_value = .3; sk = sk.done(sk.mix(sk.noise(p, 3, 4), (.20, .095, .050), (.33, .17, .10)), .5); hair = K.plain('men hair', (.020, .012, .008), .6)
@@ -433,7 +436,7 @@ class cyclops:
 
     def run(s, f):
         """Tip of the stake, its direction, and the metres run so far."""
-        tx = key(f, (100, -10.2), (104, -9.0), (134, -3.35), (146, -2.62), (150, -2.55), (152.8, -2.80), (156.6, -1.02)); q = f + 0; tx += .012 * math.sin(q * 2.1) + .010 * math.sin(q * 3.7) if f < 152 else 0; tz = key(f, (104, .95), (130, 1.05), (144, 1.60), (152.8, 1.75), (156.6, .62)); pitch = key(f, (104, 1.0), (130, 2.0), (144, 5.5), (152.8, 6.0), (156.6, -4.0))
+        q = f; tx = _tip(f) + (.012 * math.sin(q * 2.1) + .010 * math.sin(q * 3.7)) * (f < 152); tz = key(f, (104, .95), (130, 1.05), (144, 1.60), (152.8, 1.75), (156.6, .62)); pitch = key(f, (104, 1.0), (130, 2.0), (144, 5.5), (152.8, 6.0), (156.6, -4.0))
         return np.array([tx, .18 + .03 * math.sin(f * .9), tz + breath(f)]), math.radians(pitch), math.radians(11)
 
     def crew(s, f, t):
@@ -446,12 +449,12 @@ class cyclops:
 
     def hearth(s):
         K, c = s.K, s.c; import geo; r = np.random.default_rng(4); m = geo.Mesh(); z0 = float(s.ground(HEARTH[0], HEARTH[1]))
-        for i in range(12): a = i / 12 * 2 * math.pi + r.uniform(-.28, .28); L = r.uniform(.95, 1.5); q = np.array([math.cos(a), math.sin(a), 0]); m.tube([q * L + (0, 0, .10), q * L * .55 + (0, 0, .22), q * .12 + (0, 0, .42)], r.uniform(.6, 1.15) * np.array([.12, .13, .07]), 9, 0)
+        for i in range(12): a = i / 12 * 2 * math.pi + r.uniform(-.28, .28); L = r.uniform(.85, 1.36); q = np.array([math.cos(a), math.sin(a), 0]); m.tube([q * L + (0, 0, .10), q * L * .55 + (0, 0, .22), q * .12 + (0, 0, .42)], r.uniform(.6, 1.15) * np.array([.12, .13, .07]), 9, 0)
         for i in range(140): a, d = r.uniform(0, 6.3), .95 * math.sqrt(r.random()); m.merge(geo.rock(r), geo.rotm(*r.uniform(0, 3, 3)) * r.uniform(.05, .13), (d * math.cos(a), d * math.sin(a), .16 - .12 * d))
         n = geo.Mesh()
-        for i in range(19): a = i / 19 * 2 * math.pi + r.uniform(-.1, .1); d = r.uniform(1.66, 1.95); n.merge(geo.rock(r), geo.rotm(*r.uniform(0, 3, 3)) * r.uniform(.15, .34), (d * math.cos(a), d * math.sin(a), -.02))
+        for i in range(26): a = i / 26 * 2 * math.pi + r.uniform(-.1, .1); d = r.uniform(1.66, 1.95); n.merge(geo.rock(r), geo.rotm(*r.uniform(0, 3, 3)) * r.uniform(.15, .34), (d * math.cos(a), d * math.sin(a), -.02))
         w = K.Mat('hearth wood'); p = w.objco(); x, y, z = w.xyz(p); d = w.math('SQRT', w.add(w.mul(x, x), w.mul(y, y))); q = w.noise(p, 4.5, 7, .7); hot = w.mul(w.ramp(w.add(d, w.mul(q, 1.1)), 1.65, .75), w.ramp(q, .40, .62)); s.heat = w.n('Value'); w.bump(q, 1, .08)
-        at = (HEARTH[0], HEARTH[1], z0); K.obj('hearth', K.mesh('hearth', m, [w.done(w.mix(q, (.018, .013, .010), (.10, .085, .075)), .9, w.mix(hot, (1, .08, .008), (1, .36, .06)), w.mul(hot, hot, s.heat.outputs[0]))]), c, at); K.obj('hearth stones', K.mesh('hearth stones', n, ['rock']), c, at); s.fire = K.point(c, (at[0], at[1], at[2] + 3.6), 2600, (1, .42, .12), .9); s.fire.visible_glossy = False
+        at = (HEARTH[0], HEARTH[1], z0); K.obj('hearth', K.mesh('hearth', m, [w.done(w.mix(q, (.012, .009, .007), (.050, .036, .026)), .9, w.mix(hot, (1, .08, .008), (1, .36, .06)), w.mul(hot, hot, s.heat.outputs[0]))]), c, at); K.obj('hearth stones', K.mesh('hearth stones', n, [K.textured('sooty stone', 'aerial_rocks_02', 3, (.40, .31, .25), .5, .5, .6)]), c, at); s.fire = K.point(c, (at[0], at[1], at[2] + 3.6), 2600, (1, .42, .12), 1.8); s.fire.visible_glossy = False
 
     def wood(s):
         K = s.K; m = K.Mat('olive stake'); p = m.objco(); x, _, _ = m.xyz(p); st = m.n('Mapping'); m.link(p, st.inputs[0]); st.inputs['Scale'].default_value = (.35, 3, 3); g = m.noise(st.outputs[0], 3.0, 7, .65); c = m.mix(g, (.10, .055, .030), (.24, .15, .085)); n = m.noise(p, 7, 6, .7)
@@ -460,9 +463,24 @@ class cyclops:
 
     def update(s, t, view):
         f = t * cam.FPS - s.f0 + F0; K = s.K; V = s.F.shape(f); K.move(s.me, V.reshape(-1, 3)); s.eye.update(f); s.lashes(V, opened(f)); s.root.location = (0, 0, breath(f))
-        tip, a, b = s.run(f); s.st.location = tip; s.st.rotation_euler = (0, -a, b); s.crew(f, t); s.tip.data.energy = 170 * (.9 + .2 * K.flicker(3, t)); k = K.flicker(7, t); s.fire.data.energy = 2600 * (.6 + .4 * k); s.fill.data.energy = key(f, (126, 40), (143, 230)); s.heat.outputs[0].default_value = 5 + 2 * k
+        tip, a, b = s.run(f); s.st.location = tip; s.st.rotation_euler = (0, -a, b); s.crew(f, t); s.tip.data.energy = key(f, (150, 225), (156, 120)) * (.9 + .2 * K.flicker(3, t)); k = K.flicker(7, t); s.fire.data.energy = 2600 * (.6 + .4 * k); s.fill.data.energy = key(f, (126, 40), (143, 130)); s.heat.outputs[0].default_value = 5 + 2 * k
 
 
-def fire(t):
-    """The hearth as an entry of volumes()['fires']."""
-    return dict(x=HEARTH[0], y=HEARTH[1], z=.25, size=2.65, off=40)
+def air(t, f0=F0):
+    """volumes() of shot 2B: hearth, a veil of smoke lit by it, steam that fills the picture from frame 155.5 on."""
+    f = t * cam.FPS - f0 + F0; a = (f - 155.2) / 3.6; q = max(a, 0); P = [dict(shape='slab', at=(-9, -1, 3.2), size=(12, 9, 1.6), density=.035, scale=5, cover=(.10, .60), drift=(.5, .3, .1), color=(.5, .5, .55))]
+    if a > 0: P += [dict(shape='ball', at=(-.75 + .1 * q, .2, .55 + .8 * q), size=(.45 + 2.6 * q, .40 + 2.3 * q, .4 + 1.5 * q), density=1.7 * min(q * 2.5, 1), scale=1.1, cover=(-.02 - .3 * q, .42), drift=(.5, 0, 2.5), color=(1.3, 1.25, 1.2), glow=(.30 * q ** 2.5, .28 * q ** 2.5, .26 * q ** 2.5), soft=.8)]
+    return dict(fires=[dict(x=HEARTH[0], y=HEARTH[1], z=.25, size=4.2, off=40, k=1.8, soot=.4)], puffs=P, sun=dict(az=80, el=38, color=(.0004, .0005, .0007)), sky=(.0006, .0008, .0011), lights=[dict(at=(_tip(f) - .3, .2, 1.8), color=np.array((.30, .13, .035)) * (1 + 6 * q), radius=.8 + q)])
+
+
+def exposure(t, f0=F0):
+    """Grade for shot 2B: GRADES = {n: dict(exposure=B.exposure)}; one low key from the hearth to the open eye."""
+    return key(t * cam.FPS - f0 + F0, (88, 1.5), (102, 2.7), (124, 3.7), (140, 2.6), (150, 2.15), (159, 1.9))
+
+
+def embers(shot=None):
+    """sparks() of shot 2B."""
+    k = {} if shot is None else dict(shot=shot); return [dict(kind='ember', at=(HEARTH[0], HEARTH[1], .4), n=260, spread=.7, **k)]
+
+
+def _tip(f): return key(f, (100, -10.2), (104, -9.0), (134, -3.35), (146, -2.62), (150, -2.55), (152.8, -2.80), (156.6, -1.02))

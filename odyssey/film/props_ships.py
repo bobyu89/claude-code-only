@@ -79,14 +79,15 @@ def _materials(K):
         m = K.Mat(name); co = m.n('VectorMath', operation='ADD'); off = m.n('CombineXYZ'); m.link(m.mul(m.xyz(m.n('ObjectInfo').outputs['Color'])[0], 90), off.inputs[0]); m.link(m.objco(), co.inputs[0]); m.link(off.outputs[0], co.inputs[1]); co = co.outputs[0]
         red = m.mix(m.noise(co, .9, 5), (.30, .026, .016), (.44, .055, .030)); c = m.mix(m.noise(co, .7, 6), (.50, .41, .29), (.70, .61, .47))
         if kind == 'stripe':
-            wob = m.mul(m.math('SUBTRACT', m.noise(co, 1.6, 3), .5), .05); st = m.math('ABSOLUTE', m.math('SUBTRACT', m.math('FRACT', m.add(m.mul(m.at('st'), .30), wob)), .5)); c = m.mix(m.ramp(st, .20, .215), c, red)
+            wob = m.mul(m.math('SUBTRACT', m.noise(co, 1.6, 3), .5), .05); st = m.math('ABSOLUTE', m.math('SUBTRACT', m.math('FRACT', m.add(m.mul(m.at('st'), m.add(.30, m.mul(m.xyz(m.n('ObjectInfo').outputs['Color'])[2], .34))), wob)), .5)); c = m.mix(m.ramp(st, .20, .215), c, red)
         if kind == 'flag':
             im = K.bpy.data.images.load(f'{K.WORK}/dolphin.png', check_existing=True); im.colorspace_settings.name = 'Non-Color'
             cb = m.n('CombineXYZ'); m.link(m.at('eu'), cb.inputs[0]); m.link(m.at('ev'), cb.inputs[1]); ti = m.n('TexImage', image=im, extension='CLIP'); m.link(cb.outputs[0], ti.inputs[0])
             c = m.mix(m.ramp(m.at('bd'), -.02, .02), m.mix(ti.outputs[0], c, red), red)
         c = m.mix(m.mul(m.ramp(m.noise(co, .35, 5), .50, .78), .42), c, m.mix(1.0, c, (.42, .36, .30), 'MULTIPLY'))                        # salt and damp stains
         seam = m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', m.math('FRACT', m.mul(m.at('st'), 1.35)), .5)), .035, .012); c = m.mix(m.mul(seam, .42), c, (.10, .07, .05))
-        m.bump(m.add(m.noise(co, 1.7, 6, .6), m.mul(m.noise(co, 9, 3), .10), m.mul(seam, .12)), .6, .10); m.done(c, .88)
+        m.bump(m.add(m.noise(co, 1.7, 6, .6), m.mul(m.noise(co, 9, 3), .10), m.mul(seam, .12)), .6, .10); _, old, _ = m.xyz(m.n('ObjectInfo').outputs['Color']); c = m.mix(m.mul(old, .55), c, m.mix(.5, c, (.50, .37, .23)))      # object colour y: sun-bleached 0..1, z: stripes narrower
+        m.done(c, .88)
         b = m.n('BsdfTranslucent'); m.setv(b.inputs[0], c); mx = m.n('MixShader'); mx.inputs[0].default_value = .34; m.link(m.b.outputs[0], mx.inputs[1]); m.link(b.outputs[0], mx.inputs[2]); m.link(mx.outputs[0], m.out.inputs[0])
         return m.m
 
@@ -563,26 +564,27 @@ def cliffs(H, step=.5, dz=.6):
 def _limestone(K, green=False, block=False):
     """Pale limestone: weathered beds on the walls, karst pavement with dry scrub in the hollows on top. Three photographs, each seen at two scales and
     angles that change over from place to place, so that no blotch comes twice. green: Ithaca, earth and grass with dry-stone terraces; block: loose stones, bare all round."""
-    m = K.Mat(('field stone' if green else 'block') if block else 'terrace' if green else 'limestone'); p = m.world(); X, Y, Z = m.xyz(p); up = m.xyz(m.n('NewGeometry').outputs['Normal'])[2]; big, mid, small = m.noise(p, .011, 4), m.noise(p, .045, 6), m.noise(p, .33, 7, .65)
+    m = K.Mat(('field stone' if green else 'block') if block else 'terrace' if green else 'limestone'); p = m.world(); X, Y, Z = m.xyz(p); up = m.xyz(m.n('NewGeometry').outputs['Normal'])[2]; turn = m.n('Mapping'); m.link(p, turn.inputs[0]); turn.inputs['Rotation'].default_value = (.5, .4, .7); w = turn.outputs[0]      # large noise off the axes, or its lattice shows as straight edges
+    big, mid, small = m.noise(w, .011, 4), m.noise(w, .045, 6), m.noise(p, .33, 7, .65)
 
-    def two(tex, kind, a, b, ta, tb, box=True, sc=.05): f = m.ramp(m.add(m.noise(p, sc, 5, .6), m.mul(small, .25)), .56, .69); return m.mix(f, m.tex(tex, kind, p, a, box, ta), m.tex(tex, kind, p, b, box, tb))
+    def two(tex, kind, a, b, ta, tb, box=True, sc=.05): f = m.ramp(m.add(m.noise(w, sc, 5, .6), m.mul(small, .25)), .56, .69); return m.mix(f, m.tex(tex, kind, p, a, box, ta), m.tex(tex, kind, p, b, box, tb))
     face = two('marble_cliff_05', 'Diffuse', 23, 14, .4, 2.3); warm = two('marble_cliff_04', 'Diffuse', 17, 27, 0, 0, sc=.03); steep = m.ramp(m.add(up, m.mul(small, .22)), .96 if green else .86, .80 if green else .62)
     wall = m.mix(m.add(.30, m.mul(m.ramp(mid, .40, .62), .35)), m.hsv(face, s=.75, v=1.55), m.hsv(warm, s=.62, v=1.0))
     bed = m.n('Mapping'); m.link(p, bed.inputs[0]); bed.inputs['Scale'].default_value = (.03, .03, .42); beds = m.noise(bed.outputs[0], 1, 5, .6); wall = m.mix(m.mul(m.ramp(beds, .50, .66), .34), wall, m.mix(1.0, wall, (.60, .52, .42), 'MULTIPLY'))                       # beds of the rock
     run = m.n('Mapping'); m.link(p, run.inputs[0]); run.inputs['Scale'].default_value = (.55, .55, .035); runs = m.noise(run.outputs[0], 1, 6, .62); wall = m.mix(m.mul(m.ramp(runs, .54, .70), .62), wall, (.105, .098, .088))                                              # black run-off streaks
     t1, t2 = m.tex('rocky_terrain_03', 'Diffuse', p, 78, False, .7), m.tex('rocky_terrain_03', 'Diffuse', p, 51, False, 3.9); h1, h2 = m.tex('rocky_terrain_03', 'Displacement', p, 78, False, .7), m.tex('rocky_terrain_03', 'Displacement', p, 51, False, 3.9)
-    f = m.ramp(m.add(m.noise(p, .022, 5, .6), m.mul(small, .12)), .50, .60); t, hh = m.mix(f, t1, t2), m.mix(f, h1, h2); q = m.n('SeparateColor'); m.link(t, q.inputs[0]); r_, g_, _ = q.outputs
+    f = m.ramp(m.add(m.noise(w, .022, 5, .6), m.mul(small, .12)), .50, .60); t, hh = m.mix(f, t1, t2), m.mix(f, h1, h2); q = m.n('SeparateColor'); m.link(t, q.inputs[0]); r_, g_, _ = q.outputs
     bare = m.ramp(m.math('SUBTRACT', r_, m.mul(g_, 1.05)), .012, .07); lum = m.math('POWER', m.mul(r_, 3.6), .6)                                                                                                                     # the photograph's blocks: their light, our stone
-    stone = m.mix(m.ramp(m.noise(p, .028, 6), .42, .60), (.60, .53, .425), (.50, .465, .405)); stone = m.mix(1.0, stone, m.hsv(face, s=.55, v=1.9), 'MULTIPLY'); stone = m.hsv(stone, s=.95, v=m.add(m.mul(lum, .9), .42))
+    stone = m.mix(m.ramp(m.noise(w, .028, 6), .42, .60), (.60, .53, .425), (.50, .465, .405)); stone = m.mix(1.0, stone, m.hsv(face, s=.55, v=1.9), 'MULTIPLY'); stone = m.hsv(stone, s=.95, v=m.add(m.mul(lum, .9), .42))
     pave = m.hsv(m.mix(.45, face, warm), s=.72, v=1.42); grit = m.add(m.mul(small, .22), m.mul(hh, .30)); open_ = m.ramp(m.add(big, m.mul(mid, .55), grit), 1.10 if green else .92, 1.16 if green else .98); stone = m.mix(open_, stone, pave)                                # bare pavement in places
     dry = m.mix(m.noise(p, .9, 5, .7), (.085, .082, .040), (.23, .195, .115)) if not green else m.mix(m.noise(p, .5, 6, .7), (.050, .066, .024), (.17, .155, .070))
-    soil = m.mix(m.ramp(m.noise(p, .07, 5), .45, .6), dry, (.30, .235, .155) if not green else (.22, .155, .090))
+    soil = m.mix(m.ramp(m.noise(w, .07, 5), .45, .6), dry, (.30, .235, .155) if not green else (.22, .155, .090))
     soil = m.hsv(soil, v=m.add(m.mul(m.ramp(m.noise(p, 3.2, 6, .78), .30, .70), .95), .50))                                                       # tufts, a hand's breadth across
     c = m.mix(m.mul(m.math('SUBTRACT', 1, bare), m.math('SUBTRACT', 1, m.mul(open_, .85)), .95), m.hsv(stone, v=.72) if green else stone, soil)
     if green:                                         # slopes that are no cliff: grey field walls half grown over, broken rock on the hills
         slope = m.ramp(m.add(up, m.mul(small, .10)), .34, .50); over = m.ramp(m.add(m.noise(p, .12, 6, .68), m.mul(grit, .35)), .52, .66); wall = m.mix(slope, wall, m.mix(m.mul(over, .9), m.hsv(wall, s=.95, v=.52), soil))
     if block: steep = 1.0; wall = m.hsv(wall, v=.50 if green else .82)
-    if green: c = m.mix(m.ramp(m.add(m.noise(p, .035, 6), m.mul(m.math('SUBTRACT', grit, .25), .6)), .56, .64), m.mix(.90, c, soil), c)
+    if green: c = m.mix(m.ramp(m.add(m.noise(w, .035, 6), m.mul(m.math('SUBTRACT', grit, .25), .6)), .56, .64), m.mix(.90, c, soil), c)
     c = m.mix(m.mul(m.ramp(m.noise(p, .17, 8, .72), .58, .44), .42), c, m.mix(1.0, c, (.40, .37, .33), 'MULTIPLY')); c = m.mix(steep, c, wall); c = m.mix(1.0, m.hsv(c, v=m.add(m.mul(big, .8), .62)), (1, .95, .865), 'MULTIPLY')                                                             # weather, slow drift of brightness
     tide = m.add(Z, m.mul(small, 1.3)); c = m.mix(m.mul(m.ramp(tide, 3.1, 2.2), .45), c, (.62, .60, .54)); c = m.mix(m.mul(m.ramp(tide, 1.9, 1.2), .86), c, (.045, .046, .032))                                                                                 # salt, then weed at the waterline
     h = m.mix(steep, m.add(m.mul(hh, 2.6), m.mul(two('marble_cliff_05', 'Displacement', 23, 14, .4, 2.3), .5)), m.add(m.mul(two('marble_cliff_05', 'Displacement', 23, 14, .4, 2.3), 1.2), m.mul(m.tex('marble_cliff_04', 'Displacement', p, 17), 1.3)))
@@ -595,8 +597,8 @@ def rock(K, c, H, stones=1500, scrub=900):
     k = H.D > 5.9; ok = (k[1:, 1:] & k[:-1, 1:] & k[1:, :-1] & k[:-1, :-1]).ravel(); i = (np.arange(ny - 1)[:, None] * nx + np.arange(nx - 1)[None]).ravel()[ok]; q = np.stack([i, i + 1, i + 1 + nx, i + nx], 1); used, q = np.unique(q, return_inverse=True); q = q.reshape(-1, 4).astype(np.int32)
     me.vertices.add(len(used)); me.loops.add(q.size); me.polygons.add(len(q)); me.vertices.foreach_set('co', V.reshape(-1, 3)[used].astype(np.float32).ravel()); me.loops.foreach_set('vertex_index', q.ravel()); me.polygons.foreach_set('loop_start', np.arange(0, q.size, 4, dtype=np.int32))
     me.polygons.foreach_set('use_smooth', np.ones(len(q), bool)); me.materials.append(K.mat(mt)); me.update(calc_edges=True); o = K.obj('ground', me, c); w = K.obj('cliffs', K.grid('cliffs', cliffs(H)[:, ::-1], mt), c)
-    r = np.random.default_rng(H.seed + 70); R = [K.mesh('block', K.stack(r) if j % 2 else geo.rock(r), ['ps field stone' if H.green else 'ps block']) for j in range(10)]; view = lambda x, y: 0 * x + 1.0 if H.green else (np.hypot(x, y) < 215) * 1.0
-    for n, sc, sh, sd in ((stones, (.25, 1.0), (6, 1e9), 1), (stones // 6, (.9, 2.4), (5.5, 1e9), 2)): K.scatter(c, H, R, n, seed=H.seed + sd, scale=sc, shore=sh, height=(4, 1e9), slope=1.4, density=lambda x, y: view(x, y) * smooth(-.4, .8, land.noise(x, y, 34, H.seed + 71, 4)), tilt=.4, sink=.15)
+    r = np.random.default_rng(H.seed + 70); R = [K.mesh('block', K.stack(r) if j % 2 else geo.rock(r), ['ps field stone' if H.green else 'ps block']) for j in range(10)]; view = lambda x, y: (np.hypot(x, y + 118) > 17) * 1.0 if H.green else (np.hypot(x, y) < 215) * 1.0      # nothing on the court
+    for n, sc, sh, sd in ((stones, (.25, 1.0), (6, 1e9), 1), (stones // 6, (.6, 1.3) if H.green else (.9, 2.4), (5.5, 1e9), 2)): K.scatter(c, H, R, n, seed=H.seed + sd, scale=sc, shore=sh, height=(4, 1e9), slope=1.4, density=lambda x, y: view(x, y) * smooth(-.4, .8, land.noise(x, y, 34, H.seed + 71, 4)), tilt=.4, sink=.15)
     P, n, u = _waterline(H)                           # fallen blocks at the foot, half in the water
     heap = smooth(-.1, .8, land.noise(u, 0 * u, 38, H.seed + 73, 3)); heap /= heap.sum()
     for _ in range(230): j = r.choice(len(P), p=heap); s = r.uniform(.25, .9) + 2.2 * r.random() ** 5; a = P[j] - n[j] * r.uniform(-.8, 2.2); K.obj('block', R[r.integers(0, 10)], c, (a[0], a[1], r.uniform(-.5, .1) * s), tuple(r.uniform(0, 6.3, 3)), s)

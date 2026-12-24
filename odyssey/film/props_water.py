@@ -93,7 +93,7 @@ class _bedded(K.sea):
         for a in (0, 1.1):                            # two turned copies, now one and now the other: no tile to be seen
             mp = m.n('Mapping'); m.link(p, mp.inputs[0]); mp.inputs['Scale'].default_value = (1 / s.m.B.L,) * 3; mp.inputs['Rotation'].default_value = (0, 0, a)
             q = m.n('TexImage', image=s.ci); m.link(mp.outputs[0], q.inputs[0]); o.append(q.outputs[0])
-        k = m.ramp(m.noise(p, .07, 2), .44, .56); w = m.math('SUBTRACT', m.add(m.mul(o[0], m.math('SUBTRACT', 1, k)), m.mul(o[1], k)), 1); return m.mul(w, s.value(m, lambda t: 1.1 / (1 + (s.high / 80) ** 2)), m.add(.35, m.mul(m.noise(p, .11, 3), 1.3)))         # minus the mean, in gusts, calmer from high up where it would only be grain
+        k = m.ramp(m.noise(p, .07, 2), .44, .56); w = m.math('SUBTRACT', m.add(m.mul(o[0], m.math('SUBTRACT', 1, k)), m.mul(o[1], k)), 1); return m.mul(w, s.value(m, lambda t: 1.1 / (1 + (s.high / 100) ** 2)), m.add(.35, m.mul(m.noise(p, .11, 3), 1.3)))         # minus the mean, in gusts, calmer from high up where it would only be grain
 
     def update(s, t, view):
         s.high = view[2]; s.cf.append(f'{s.stem}_{s.k + 1}caustic.exr'); K._save(s.cf[-1], s.web(t)[::-1, :, None], 'half', compression='zips'); first = s.me is None
