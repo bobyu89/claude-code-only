@@ -238,11 +238,12 @@ def write_ripples(fr):
     import OpenImageIO as oiio
     r = np.fromfile(f'{A.work}/ocean/{fr:04d}_b.f16', np.float16).reshape(512, 512)[::-1].astype(np.float32)
     o = oiio.ImageOutput.create('x.exr'); s = oiio.ImageSpec(512, 512, 3, 'float'); s.attribute('compression', 'zips')
-    if not o.open(RIPPLES, s) or not o.write_image(np.stack([r, r, r], -1)) or not o.close():
+    p = ripples(fr)
+    if not o.open(p, s) or not o.write_image(np.stack([r, r, r], -1)) or not o.close():
         raise RuntimeError(o.geterror())
 
 
-RIPPLES = f'{A.work}/ripples_{A.tag}_{os.getpid()}.exr'
+ripples = lambda fr: f'{A.work}/ripples_{A.tag}_{os.getpid()}_{fr:04d}.exr'      # a new name each frame: Cycles keeps pictures by name
 SEA0 = 78                                             # first frame with water in view
 F0 = max(A.start, SEA0) if not A.frames else max(SEA0, min([int(q) for q in A.frames.split(',') if int(q) >= SEA0] or [SEA0]))
 
@@ -258,7 +259,7 @@ def water_mat():
     wc = m.math('MULTIPLY', m.math('MULTIPLY', m.ramp(m.noise(p, .05, 9, .68), .66, .74), far), .5)
     foam = m.math('MAXIMUM', ft.outputs[0], wc)
     write_ripples(F0)
-    rip = bpy.data.images.load(RIPPLES); rip.colorspace_settings.name = 'Non-Color'
+    rip = bpy.data.images.load(ripples(F0)); rip.colorspace_settings.name = 'Non-Color'
     mp = m.n('Mapping'); m.link(p, mp.inputs[0]); mp.inputs['Scale'].default_value = (1 / 47,) * 3
     r1 = m.n('TexImage', image=rip); m.link(mp.outputs[0], r1.inputs[0])
     mp2 = m.n('Mapping'); m.link(p, mp2.inputs[0]); mp2.inputs['Scale'].default_value = (1 / 113,) * 3; mp2.inputs['Rotation'].default_value = (0, 0, .5)
@@ -479,7 +480,7 @@ sil_o.location = _p; sil_o.rotation_euler = Vector(np.array([L.HORSE_POS[0] + 1,
 # ------------------------------------------------------------------ ocean
 g = np.fromfile(f'{A.work}/ocean/grid.f32', np.float32)
 NX, NY = int(g[0]), int(g[1]); xs, ys = g[2:2 + NX], g[2 + NX:]
-M_sea, foam_img, rip_img = water_mat()
+M_sea, foam_img, rip_img = water_mat(); rip_fr = F0
 X, Y = np.meshgrid(xs, ys)
 FLAT = np.stack([X, Y, X * 0], -1).astype(np.float32)
 sea_at = lambda fr: FLAT + np.fromfile(f'{A.work}/ocean/{fr:04d}_d.f16', np.float16).reshape(NY, NX, 3)
@@ -586,7 +587,9 @@ def pose(fr):
     moon.energy = .58 * (1 + 1.3 * fl)
     if fr < SEA0: return
     sea.vertices.foreach_set('co', sea_at(fr).ravel()); sea.update()
-    write_ripples(fr); rip_img.reload()
+    global rip_fr
+    write_ripples(fr); rip_img.filepath = ripples(fr); rip_img.reload()
+    if rip_fr != fr: os.remove(ripples(rip_fr)); rip_fr = fr
     foam_img.filepath = f'{A.work}/ocean/{fr:04d}_foam.tif'; foam_img.reload()
 
 
@@ -603,5 +606,5 @@ for fr in order:
     S.render.filepath = out[:-4] + '_tmp.exr'; bpy.ops.render.render(write_still=True)
     os.replace(out[:-4] + '_tmp.exr', out)
     print(f'FRAME {fr} pose {t1 - t0:.1f}s render {time.time() - t1:.1f}s', flush=True)
-if os.path.exists(RIPPLES):
-    os.remove(RIPPLES)
+if os.path.exists(ripples(rip_fr)):
+    os.remove(ripples(rip_fr))
