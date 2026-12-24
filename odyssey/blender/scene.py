@@ -543,6 +543,7 @@ cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, 
 cy.caustics_reflective = cy.caustics_refractive = False
 if A.spp == 1:                                       # depth only, for the volume pass
     cy.use_denoising = cy.use_adaptive_sampling = False; cy.max_bounces = 0
+    S.view_layers[0].material_override = Mat('plain').done((.5, .5, .5), 1)       # no textures, no emitters to gather
 cy.sample_clamp_indirect, cy.sample_clamp_direct, cy.use_light_tree = 3.0, 12.0, True
 S.render.use_persistent_data = True
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = L.W, L.H, A.scale
