@@ -413,6 +413,10 @@ class ship:
         if s.cm:
             ph = (t / k.stroke + k.phase) % 1; q = s.cv.copy(); w = s.men.who[44]; b = q[:w]; lean = np.clip(b[:, 2] - .95, 0, 1.1); b[:, 1] -= amp * lean * .42 * math.cos(2 * math.pi * ph) + lean * .05
             for i in np.where(G)[0]: q[s.men.who[i]:s.men.who[i + 1]] = (0, 0, -.6)
+            if getattr(s.absent, 'all', False):                       # the men who do not row, too: helmsman, look-out, watch
+                for i in range(44, len(s.men.who) - 1):
+                    j = slice(s.men.who[i], s.men.who[i + 1])
+                    if s.absent(float(s.cv[j, 1].mean()), 0, t): q[j] = (0, 0, -.6)
             K.move(s.cm, q)
         if s.tied and callable(s.bound): s.tied.rotation_euler = (math.radians(s.bound(t)), math.radians(.6 * s.bound(t)), 0)
 
@@ -517,7 +521,9 @@ def harbour(cliff=45.0, seed=3, green=False, res=.5, north=None):
     def edge(X):                                      # y of the open coast
         y = COAST + 3 * land.noise(X, 0 * X, 20, seed + 6, 4) + (5 * land.noise(X, 0 * X, 70, seed + 7, 3) * smooth(30, 90, np.abs(X)))
         return y + (150 * np.exp(-((X + 265) / 105) ** 2) + 95 * np.exp(-((X - 262) / 90) ** 2) - 24 * np.exp(-((X + 95) / 40) ** 2) if green else 0)
-    coast = lambda X, Y: np.minimum(np.minimum(np.hypot(X, Y) - RING, np.maximum(np.abs(X) - MOUTH, -Y)), edge(X) - Y)
+    def ring(X, Y):                                   # radius of the basin in the direction of (X, Y): coves and spurs, except at the mouth
+        r = np.maximum(np.hypot(X, Y), 1e-3); u, v = RING * X / r, RING * Y / r; return RING + (0 if green else 1) * (3.0 * land.noise(u, v, 38, seed + 8, 3) + 1.1 * land.noise(u, v, 11, seed + 9, 3)) * smooth(55, 40, v)
+    coast = lambda X, Y: np.minimum(np.minimum(np.hypot(X, Y) - ring(X, Y), np.maximum(np.abs(X) - MOUTH, -Y)), edge(X) - Y)
     N = lambda X, Y, size, k, o=5, **kw: land.noise(X, Y, size, seed + k, o, **kw)
 
     def top(X, Y):                                    # the ground behind the rim, before it falls to the sea
@@ -533,7 +539,7 @@ def harbour(cliff=45.0, seed=3, green=False, res=.5, north=None):
     def shape(X, Y, D, z):
         r = np.hypot(X, Y); q = np.clip((D - 1.8) / 2.4, 0, 1) ** 2; bed = np.where((r < RING + 2) | (np.abs(X) < MOUTH + 3) & (Y < edge(X)), 1.2 + 3.4 * smooth(0, 26, -D) + .9 * N(X, Y, 24, 30, 4), 1.5 + 22.5 * smooth(0, 75, -D) + 1.6 * N(X, Y, 30, 31, 4))
         return np.where(D > 0, H.top(X, Y) * q, -np.maximum(bed, .3) * smooth(0, 1.5, -D))
-    H = land.Land.__new__(land.Land); H.top, H.cliff, H.green, H.edge = top, cliff, green, edge; H.__init__(ex, coast, res=res, seed=seed, beach=lambda X, Y: 0 * X, cliff=0, rough=0, shape=shape)
+    H = land.Land.__new__(land.Land); H.top, H.cliff, H.green, H.edge, H.R = top, cliff, green, edge, ring; H.__init__(ex, coast, res=res, seed=seed, beach=lambda X, Y: 0 * X, cliff=0, rough=0, shape=shape)
     X, Y = np.meshgrid(H.x, H.y); H.foam = (.10 + .90 * smooth(COAST - 16, COAST + 4, Y)).astype(np.float32)                                                                                         # still water inside: hardly any surf
     H.rim = lambda deg, r=RING + LIP: (r * math.sin(math.radians(deg)), -r * math.cos(math.radians(deg)), float(H.ground(r * math.sin(math.radians(deg)), -r * math.cos(math.radians(deg)))))
     return H
@@ -542,20 +548,34 @@ def harbour(cliff=45.0, seed=3, green=False, res=.5, north=None):
 def _waterline(H, step=.5):
     """Points along the foot of the cliffs from west to east, and unit normals pointing into the rock."""
     xl = np.arange(H.x[0], -MOUTH, step); xr = np.arange(MOUTH, H.x[-1], step); a = math.asin(MOUTH / RING); t = np.arange(a, 2 * math.pi - a, step / RING); yb = RING * math.cos(a); up = lambda x, y0, y1: (lambda y: np.stack([0 * y + x, y], 1))(np.arange(y0, y1, step))
-    P = np.concatenate([np.stack([xl, H.edge(xl)], 1), up(-MOUTH, yb, H.edge(np.array([-MOUTH]))[0])[::-1], np.stack([-RING * np.sin(t), RING * np.cos(t)], 1), up(MOUTH, yb, H.edge(np.array([MOUTH]))[0]), np.stack([xr, H.edge(xr)], 1)])
+    P = np.concatenate([np.stack([xl, H.edge(xl)], 1), up(-MOUTH, yb, H.edge(np.array([-MOUTH]))[0])[::-1], np.stack([-np.sin(t), np.cos(t)], 1) * H.R(-np.sin(t), np.cos(t))[:, None], up(MOUTH, yb, H.edge(np.array([MOUTH]))[0]), np.stack([xr, H.edge(xr)], 1)])
     d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); u = np.arange(0, d[-1], step); P = np.stack([np.interp(u, d, P[:, i]) for i in (0, 1)], 1); g = np.exp(-.5 * (np.arange(-12, 13) * step / 1.6) ** 2); g /= g.sum()
     P = np.stack([np.convolve(np.pad(P[:, i], 12, 'reflect', reflect_type='odd'), g, 'valid') for i in (0, 1)], 1); T = np.gradient(P, axis=0); G = np.exp(-.5 * (np.arange(-16, 17) * step / 2.6) ** 2); G /= G.sum(); T = np.stack([np.convolve(np.pad(T[:, i], 16, 'edge'), G, 'valid') for i in (0, 1)], 1)
     T /= np.hypot(*T.T)[:, None]; return P, np.stack([T[:, 1], -T[:, 0]], 1), u
 
 
+def _strata(H, P, u, v):
+    """Depth of the rock face behind its foot (metres): beds of uneven thickness that dip across the bowl, ledges that break off, buttresses, gullies and two rockfalls."""
+    r = np.random.default_rng(H.seed + 60); n1 = lambda size, k, o=3, **kw: land.noise(u, 0 * u, size, H.seed + k, o, **kw); W = lambda size, k, o=5, sq=1.0, **kw: land.noise(u[None] + 900, (v * H.cliff * sq)[:, None], size, H.seed + k, o, **kw)
+    q = np.clip(v, 0, 1)[:, None]; z = q * H.cliff - .085 * P[:, 0] + .05 * P[:, 1] + 1.3 * n1(24, 61) + .5 * n1(7, 62); o = .045 * q * H.cliff; b = -9.0
+    while b < H.cliff + 9: w, h = r.uniform(.15, .55) + 1.1 * r.random() ** 3, r.uniform(.4, 1.3); k = int(r.integers(1, 9999)); o = o + w * np.clip(.65 + 1.1 * n1(r.uniform(10, 26), k), 0, 1.7) * smooth(b - h, b + h, z + .5 * n1(3.5, k + 1)) * (1 if b > 0 else 0); b += 1.4 + 6.5 * r.random() ** 1.6      # each bed its own thickness; its ledge comes and goes
+    crown_ = np.sin(math.pi * np.clip(q, .02, .98)); spur = n1(31, 63, 4); g1, g2 = smooth(.70, .97, n1(19, 64, 2, ridged=True)), smooth(.80, .98, n1(8, 65, 2, ridged=True)); joint = np.abs(W(6.5, 66, 4, .35)) - .35
+    o = o - 2.6 * np.clip(spur, -.3, 1.4) * (1 - .55 * q) + g1 * (.6 + 4.2 * q ** 1.3) + g2 * 2.2 * q ** .7 + crown_ ** .5 * (1.5 * joint + .7 * W(2.2, 67, 3)) + 1.0 * n1(5, 68) * q
+    for c, w, d in ((.29, 9, 11.0), (.80, 6.5, 8.0)):        # the face has come down here: a scar above, a fan of broken rock below
+        e = np.exp(-((u / u[-1] - c) * u[-1] / w) ** 2); o = o + e * (2.6 * smooth(.35, .65, q) - d * np.clip(1 - q * 2.3, 0, 1) + (1.1 * W(3, 69, 4) + .8 * W(1.3, 70, 3)) * (q < .5))
+    return o
+
+
 def cliffs(H, step=.5, dz=.6):
-    """Wall mesh (ny, nx, 3) from below the waterline over the rim a few metres inland: ledges, chutes, blocks."""
+    """Wall mesh (ny, nx, 3) from below the waterline over the rim a few metres inland: ledges, chutes, blocks. Sets H.back: how far in the rim lies, for every point of the waterline."""
     P, n, u = _waterline(H, step); sd = H.seed; nv = max(24, int(H.cliff / dz)); v = np.concatenate([[-.07], np.linspace(0, 1, nv)]); W = lambda size, k, o=5, sq=1.0, **kw: land.noise(u[None] + 900, (v * H.cliff * sq)[:, None], size, sd + k, o, **kw)
     notch = smooth(.35, 1.0, land.noise(u, 0 * u, 17, sd + 47, 4)); top = LIP + .8 * land.noise(u, 0 * u, 9, sd + 40, 4) + 2.2 * notch + .35 * land.noise(u, 0 * u, 2.5, sd + 41, 3); k = min(1, H.cliff / 45) ** .5; q = np.clip(v, 0, 1)[:, None]
     led = q * 9 + .8 * land.noise(u[None] * .25, 0 * q, 30, sd + 42, 3); f = led - np.floor(led); led = (np.floor(led) + smooth(.55, 1.0, f)) / 9 - .4 / 9                                                                 # nine beds of rock, each with a narrow ledge
     chute = W(11, 43, 5, .12, ridged=True) - .55; block = np.abs(W(5.5, 44, 4, .8)) - .4; o = top * (.30 * q + .70 * np.clip(led, 0, 1)) + k * np.sin(math.pi * np.clip(q, .03, 1)) ** .6 * (2.2 * chute + 1.4 * notch + 1.0 * block + .5 * W(1.8, 45, 3))
-    o = np.clip(o, -.8, 9) * smooth(-.10, .10, q) + .35 * W(4, 46, 4) * (1 - q); edge = P[None] + n[None] * o[..., None]; e = P + n * o[-1][:, None]; zt = H.top(e[:, 0], e[:, 1])
-    V = np.concatenate([edge, (v[:, None] * zt[None])[..., None]], -1); V[-1, :, 2] -= .25
+    o = np.clip(o, -.8, 9) if H.green else np.clip(_strata(H, P, u, v), -12, 13)
+    if not H.green: o[-1] = np.maximum(o[-1], 2.2); o[-6:-1] = np.minimum(o[-6:-1], o[-1])                                                                                                                              # the rim itself may not lean out over the face
+    o = o * smooth(-.10, .10, q) + .35 * W(4, 46, 4) * (1 - q); edge = P[None] + n[None] * o[..., None]; e = P + n * o[-1][:, None]; zt = H.top(e[:, 0], e[:, 1])
+    V = np.concatenate([edge, (v[:, None] * zt[None])[..., None]], -1); V[-1, :, 2] -= .25; H.back = P, o[-1]
     ap = []                                           # apron over the edge of the height field
     for i, d in enumerate((.35, .9, 1.7, 2.6, 3.4)): p = P + n * (o[-1] + d)[:, None]; ap.append(np.column_stack([p, H.top(p[:, 0], p[:, 1]) + (.03 if i < 4 else -.5)]))
     return np.concatenate([V, np.stack(ap)])
@@ -570,7 +590,7 @@ def _limestone(K, green=False, block=False):
     def two(tex, kind, a, b, ta, tb, box=True, sc=.05): f = m.ramp(m.add(m.noise(w, sc, 5, .6), m.mul(small, .25)), .56, .69); return m.mix(f, m.tex(tex, kind, p, a, box, ta), m.tex(tex, kind, p, b, box, tb))
     face = two('marble_cliff_05', 'Diffuse', 23, 14, .4, 2.3); warm = two('marble_cliff_04', 'Diffuse', 17, 27, 0, 0, sc=.03); steep = m.ramp(m.add(up, m.mul(small, .22)), .96 if green else .86, .80 if green else .62)
     wall = m.mix(m.add(.30, m.mul(m.ramp(mid, .40, .62), .35)), m.hsv(face, s=.75, v=1.55), m.hsv(warm, s=.62, v=1.0))
-    bed = m.n('Mapping'); m.link(p, bed.inputs[0]); bed.inputs['Scale'].default_value = (.03, .03, .42); beds = m.noise(bed.outputs[0], 1, 5, .6); wall = m.mix(m.mul(m.ramp(beds, .50, .66), .34), wall, m.mix(1.0, wall, (.60, .52, .42), 'MULTIPLY'))                       # beds of the rock
+    bed = m.n('Mapping'); m.link(p, bed.inputs[0]); bed.inputs['Scale'].default_value = (.03, .03, .42); bed.inputs['Rotation'].default_value = (0, 0, 0) if green else (.05, .085, 0); beds = m.noise(bed.outputs[0], 1, 5, .6); wall = m.mix(m.mul(m.ramp(beds, .50, .66), .34), wall, m.mix(1.0, wall, (.60, .52, .42), 'MULTIPLY'))                       # beds of the rock
     run = m.n('Mapping'); m.link(p, run.inputs[0]); run.inputs['Scale'].default_value = (.55, .55, .035); runs = m.noise(run.outputs[0], 1, 6, .62); wall = m.mix(m.mul(m.ramp(runs, .54, .70), .62), wall, (.105, .098, .088))                                              # black run-off streaks
     t1, t2 = m.tex('rocky_terrain_03', 'Diffuse', p, 78, False, .7), m.tex('rocky_terrain_03', 'Diffuse', p, 51, False, 3.9); h1, h2 = m.tex('rocky_terrain_03', 'Displacement', p, 78, False, .7), m.tex('rocky_terrain_03', 'Displacement', p, 51, False, 3.9)
     f = m.ramp(m.add(m.noise(w, .022, 5, .6), m.mul(small, .12)), .50, .60); t, hh = m.mix(f, t1, t2), m.mix(f, h1, h2); q = m.n('SeparateColor'); m.link(t, q.inputs[0]); r_, g_, _ = q.outputs
@@ -581,6 +601,10 @@ def _limestone(K, green=False, block=False):
     soil = m.mix(m.ramp(m.noise(w, .07, 5), .45, .6), dry, (.30, .235, .155) if not green else (.22, .155, .090))
     soil = m.hsv(soil, v=m.add(m.mul(m.ramp(m.noise(p, 3.2, 6, .78), .30, .70), .95), .50))                                                       # tufts, a hand's breadth across
     c = m.mix(m.mul(m.math('SUBTRACT', 1, bare), m.math('SUBTRACT', 1, m.mul(open_, .85)), .95), m.hsv(stone, v=.72) if green else stone, soil)
+    if not green and not block:                       # clints and grikes: long joints in two directions, with earth and a little green in them; trodden ways
+        crack = 0
+        for a_, wd in ((.45, .020), (1.92, .013)): g_n = m.n('Mapping'); m.link(p, g_n.inputs[0]); g_n.inputs['Rotation'].default_value = (0, 0, a_); g_n.inputs['Scale'].default_value = (.30, .022, .05); e = m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', m.add(m.noise(g_n.outputs[0], 1, 4, .5), m.mul(m.math('SUBTRACT', mid, .5), .5)), .5)), wd, wd * .3); crack = e if a_ < 1 else m.math('MAXIMUM', crack, e)
+        c = m.mix(m.mul(crack, m.ramp(m.add(m.noise(w, .06, 5, .6), m.mul(grit, .25)), .56, .70), .62), c, (.065, .062, .036)); way = m.ramp(m.add(m.at('path'), m.mul(small, .5), m.mul(grit, .5)), .70, 1.05); c = m.mix(m.mul(way, .85), c, m.hsv(m.mix(small, (.46, .37, .26), (.60, .52, .40)), v=m.add(.7, m.mul(hh, .5))))
     if green:                                         # slopes that are no cliff: grey field walls half grown over, broken rock on the hills
         slope = m.ramp(m.add(up, m.mul(small, .10)), .34, .50); over = m.ramp(m.add(m.noise(p, .12, 6, .68), m.mul(grit, .35)), .52, .66); wall = m.mix(slope, wall, m.mix(m.mul(over, .9), m.hsv(wall, s=.95, v=.52), soil))
     if block: steep = 1.0; wall = m.hsv(wall, v=.50 if green else .82)
@@ -591,12 +615,16 @@ def _limestone(K, green=False, block=False):
     m.bump(m.add(h, m.mul(m.noise(p, .8, 8, .66), .35)), 1.0, .85); return m.done(c, m.math('SUBTRACT', .93, m.mul(m.ramp(tide, 1.9, 1.0), .55)))
 
 
-def rock(K, c, H, stones=1500, scrub=900):
-    """Puts a harbour() into the scene: cliffs, ground, fallen blocks, scrub. Returns the ground object."""
+def rock(K, c, H, stones=1500, scrub=900, path=None):
+    """Puts a harbour() into the scene: cliffs, ground, fallen blocks, scrub. path(X, Y) -> 0..1: trodden ground (not on green ones). Returns the ground object."""
     _materials(K); mt = 'ps terrace' if H.green else 'ps limestone'; X, Y = np.meshgrid(H.x, H.y); Z = np.where(H.D > 2, H.top(X, Y), -3); V = np.stack([X, Y, Z], -1); ny, nx = X.shape; me = K.bpy.data.meshes.new('ground')
-    k = H.D > 5.9; ok = (k[1:, 1:] & k[:-1, 1:] & k[1:, :-1] & k[:-1, :-1]).ravel(); i = (np.arange(ny - 1)[:, None] * nx + np.arange(nx - 1)[None]).ravel()[ok]; q = np.stack([i, i + 1, i + 1 + nx, i + nx], 1); used, q = np.unique(q, return_inverse=True); q = q.reshape(-1, 4).astype(np.int32)
+    wall = cliffs(H); k = H.D > 5.9
+    if not H.green:                                   # deep gullies: the sheet begins behind their edge
+        P, back = H.back; j, i = np.where((H.D > 2) & (H.D < 18)); near = np.concatenate([((X[j[a:a + 4000], i[a:a + 4000], None] - P[None, :, 0]) ** 2 + (Y[j[a:a + 4000], i[a:a + 4000], None] - P[None, :, 1]) ** 2).argmin(1) for a in range(0, len(j), 4000)]); k[j, i] = H.D[j, i] > back[near] + .9
+    ok = (k[1:, 1:] & k[:-1, 1:] & k[1:, :-1] & k[:-1, :-1]).ravel(); i = (np.arange(ny - 1)[:, None] * nx + np.arange(nx - 1)[None]).ravel()[ok]; q = np.stack([i, i + 1, i + 1 + nx, i + nx], 1); used, q = np.unique(q, return_inverse=True); q = q.reshape(-1, 4).astype(np.int32)
     me.vertices.add(len(used)); me.loops.add(q.size); me.polygons.add(len(q)); me.vertices.foreach_set('co', V.reshape(-1, 3)[used].astype(np.float32).ravel()); me.loops.foreach_set('vertex_index', q.ravel()); me.polygons.foreach_set('loop_start', np.arange(0, q.size, 4, dtype=np.int32))
-    me.polygons.foreach_set('use_smooth', np.ones(len(q), bool)); me.materials.append(K.mat(mt)); me.update(calc_edges=True); o = K.obj('ground', me, c); w = K.obj('cliffs', K.grid('cliffs', cliffs(H)[:, ::-1], mt), c)
+    me.polygons.foreach_set('use_smooth', np.ones(len(q), bool)); me.materials.append(K.mat(mt)); me.update(calc_edges=True); o = K.obj('ground', me, c); w = K.obj('cliffs', K.grid('cliffs', wall[:, ::-1], mt), c)
+    if path: K.attr(me, path=path(X, Y).ravel()[used])
     r = np.random.default_rng(H.seed + 70); R = [K.mesh('block', K.stack(r) if j % 2 else geo.rock(r), ['ps field stone' if H.green else 'ps block']) for j in range(10)]; view = lambda x, y: (np.hypot(x, y + 118) > 17) * 1.0 if H.green else (np.hypot(x, y) < 215) * 1.0      # nothing on the court
     for n, sc, sh, sd in ((stones, (.25, 1.0), (6, 1e9), 1), (stones // 6, (.6, 1.3) if H.green else (.9, 2.4), (5.5, 1e9), 2)): K.scatter(c, H, R, n, seed=H.seed + sd, scale=sc, shore=sh, height=(4, 1e9), slope=1.4, density=lambda x, y: view(x, y) * smooth(-.4, .8, land.noise(x, y, 34, H.seed + 71, 4)), tilt=.4, sink=.15)
     P, n, u = _waterline(H)                           # fallen blocks at the foot, half in the water

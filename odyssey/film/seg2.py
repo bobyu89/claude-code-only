@@ -16,7 +16,7 @@ from land import noise
 
 F = 24.0
 keys = lambda *q: [(k[0] / F, *k[1:]) for k in q]
-SHOTS = [Shot(8 / F, 88 / F, keys((8, 0, 0, 150, 0, -20), (30, 0, -1, 133, 0, -10.5), (46, 0, -1.4, 123, 0, -4), (58, 0, -1, 92, 0, 0), (72, 0, 0, 47, 0, 3.5), (87, 0, 0, 24, 0, 6)), ease=4),
+SHOTS = [Shot(8 / F, 88 / F, keys((8, 0, 0, 150, 0, -20), (30, 0, -1, 133, 0, -10.5), (46, 0, -1.4, 123, 0, -4), (58, 0, -1, 92, 0, 0), (72, 0, 0, 48, 0, 3.5), (87, 0, 0, 25.2, 0, 6)), ease=4),
          Shot(88 / F, 160 / F, keys((88, -15, -4, 7.6, 0, 14), (106, -10.8, .3, 14.6, 0, 8), (122, -4, 3.3, 16.8, 0, 3), (134, -.8, 1.9, 11.8, 0, 1), (143, 0, .2, 8.0, 0, -1), (150, 0, 0, 6.2, 0, -3), (159, 0, 0, 4.8, 0, -5)), ease=4),
          Shot(160 / F, 240 / F, keys((160, 0, 62, 205, 0, 0), (184, 0, 62, 202, 0, 0), (200, 2, 66, 195, 0, 1), (218, 2, 76, 170, 0, 2), (239, 1, 98.5, 140, 0, 3)), ease=4, shake=[(196.5 / F, .5, 7)])]
 SKIES, NEEDS = ['kloppenheim_07_puresky', 'wasteland_clouds_puresky'], {'bridge.png': (0, 8)}
@@ -40,14 +40,13 @@ SEA_A = water.Sea(rms=.03, caps=.02, tracks=FLOWER, extra=lap)
 
 # ------------------------------------------------------------------ 2C: a sunlit strip of cliff at the lower edge, the giant on it (only his shadow is seen), clear shoal to the north
 HIT = 196 / F, (11.0, 123.0); LET1, TAKE, LET2, END = 180, 200, 214, 239; RIM, FOOT, STONE = 14.0, (-13.0, -12.0), (-43.0, -9.0, 19.5)       # frames of both throws; cliff height, where he stands, where the second crag lies
-tan33 = math.tan(math.radians(33))
 
 
 class Thrown(Track):
     def state(s, t): x, y, a, v = super().state(t); return x, y, a, min(v, 5 - 4.55 * float(smooth(HIT[0] - .05, HIT[0] + .35, t)))           # driven backwards she draws no bow wave and no puddles
 
 
-FLAG = Thrown([(160 / F, 9, 76), (196 / F, 9, 83.5), (203 / F, 8.8, 82.2), (225 / F, 6.6, 76.0), (240 / F, 6, 75.4)], s_=1.16, seed=1, phase=.452, yaw=lambda t: -2 + 13 * float(smooth(196 / F, 222 / F, t)))
+FLAG = Thrown([(160 / F, 9, 80), (196 / F, 9, 87.5), (203 / F, 8.8, 86.4), (225 / F, 6.0, 81.8), (240 / F, 4.6, 81.4)], s_=1.16, seed=1, phase=.452, yaw=lambda t: -2 + 13 * float(smooth(196 / F, 222 / F, t)))
 AWAY = [Track(run=(x, y - 160 / F * 5.5, -3, 5.5), seed=q) for x, y, q in ((105, 118, 3), (121, 104, 6), (136, 123, 8))]     # three of the fleet flee at the top right, wakes outside the last frame
 CLIFF = land.Land((-210, -70, 210, 40), lambda X, Y: 5.5 - Y + 4.2 * noise(X, Y, 34, 3, 4) + 9 * smooth(35, 110, np.abs(X)) * noise(X, Y, 80, 9, 2), res=.5, seed=4, beach=0, cliff=RIM,
                   shape=lambda X, Y, D, z: (lambda q: np.where(D > 0, q, np.maximum(z, q)))(-8 + (RIM + 8 + 1.4 * noise(X, Y, 45, 6, 3) + 1.0 * noise(X, Y, 9, 7, 4)) * (.42 * smooth(-2.2, 1.8, D + 1.3 * noise(X, Y, 7, 8, 4)) + .58 * smooth(1.8, 5.4, D + 1.8 * noise(X, Y, 11, 18, 4))))).scatter_rocks(70, (.6, 3.4), (-11, 2))
@@ -56,11 +55,14 @@ CLIFF = land.Land((-210, -70, 210, 40), lambda X, Y: 5.5 - Y + 4.2 * noise(X, Y,
 class Fading(water.Splash):
     """Torn foam instead of a disc, spreading and drifting; gone before the join."""
     def add(s, X, Y, t):
-        a = t - s.t; n = noise(X, Y, 9, 71, 4); m = noise(X, Y, 2.6, 72, 3); r = 1 + .30 * n + .10 * m; z, f = super().add(s.x + (X - s.x) * r, s.y + (Y - s.y - 1.5 * a) * r, t); return z, f * np.clip(1.1 + .8 * n + .5 * m, .3, 1.7) * (1 - .8 * float(smooth(226 / F, 238 / F, t)))
+        a = t - s.t; n = noise(X, Y, 9, 71, 4); m = noise(X, Y, 2.6, 72, 3); r = 1 + .30 * n + .10 * m; z, f = super().add(s.x + (X - s.x) * r, s.y + (Y - s.y - 1.5 * a) * r, t); return np.maximum(z, -1.1), f * np.clip(1.1 + .8 * n + .5 * m, .3, 1.7) * (1 - .8 * float(smooth(226 / F, 238 / F, t)))
 
 
 SPLASH = Fading(*HIT[1], HIT[0], 6.4)
-SEA_C = water.Sea(rms=.10, caps=.03, tracks=[FLAG, *AWAY], lands=[CLIFF], splashes=[SPLASH], surf=.9, trail=26)
+def settle(X, Y, t): return 0, -4 * float(smooth(224 / F, 236 / F, t)) * smooth(72, 66, Y)               # the last of her wake dies: nothing but the crag may stand in the join
+
+
+SEA_C = water.Sea(rms=.10, caps=.03, tracks=[FLAG, *AWAY], lands=[CLIFF], splashes=[SPLASH], surf=.9, trail=17, extra=settle)
 
 
 def shoal_bed(land_):
@@ -85,7 +87,7 @@ def pose(t):
     return mix('fling', 'crouch', s(222, 234))
 
 
-def stand(t): return (*FOOT[:1], FOOT[1] - 36 * float(smooth(225, 238, t * F)), RIM + .3)
+def stand(t): return (*FOOT[:1], FOOT[1] - 52 * float(smooth(224, 238, t * F)), RIM + .3)
 
 
 def hold(t):
@@ -102,7 +104,7 @@ def rock1(t):
 
 def rock2(t):
     """Up from the lower edge into the lens; slows as it nears the top of its arc, so that it fills the last frame, centred."""
-    a = hold(LET2 / F); u = float(np.clip((t * F - LET2) / (END - LET2), 0, 1.06)); g = 1 - abs(1 - u) ** 1.75 * np.sign(1 - u); return a * (1 - g) + np.array([1.13, SHOTS[2].view(min(t * F, END))[1], 113.0]) * g          # y: straight below the camera at the end
+    a = hold(LET2 / F); u = float(np.clip((t * F - LET2) / (END - LET2), 0, 1.06)); g = 1 - abs(1 - u) ** 1.75 * np.sign(1 - u); return a * (1 - g) + np.array([1.33, np.interp(t * F, range(LET2, END + 1), [SHOTS[2].view(q)[1] for q in range(LET2, END + 1)]) - .3, 113.0]) * g          # y: straight below the camera at the end
 
 
 # ------------------------------------------------------------------ building blocks
@@ -126,10 +128,10 @@ def boulder(K, name, seed, mt, level=6, planes=26, cut=(.74, .97)):
     R = np.minimum(R, 1.06) + .030 * q - .050 * crack ** 2 - .05 * chip + .012 * noise3(v, .06, seed + 4, 3); K.move(me, v * R[:, None]); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); K.attr(me, crack=crack); me.materials.append(mt); return me
 
 
-def rock_mat(K, metres=1.0):
-    """Brown crag, pale where it was broken, earth in its cracks. The join wants its shaded side near (.030, .022, .016). metres: size of the object."""
-    m = K.Mat('dark crag'); p = m.objco(); k = 1 / metres; a = m.n('RGBToBW'); m.link(m.mix(.5, m.tex('aerial_rocks_02', 'Diffuse', p, 1.1 * k), m.tex('aerial_rocks_02', 'Diffuse', p, .37 * k)), a.inputs[0]); g = m.math('POWER', m.mul(a.outputs[0], 3.6), 1.6)
-    c = m.mix(m.ramp(m.noise(p, 1.9, 7, .65), .35, .68), (.060, .040, .026), (.135, .092, .060)); c = m.mix(1.0, c, m.mix(m.math('MINIMUM', g, 1.0), (.45, .43, .40), (1.5, 1.45, 1.4)), 'MULTIPLY')
+def rock_mat(K, dark=False):
+    """Brown crag, pale where it was broken, earth in its cracks. The join wants its shaded side near (.030, .022, .016). dark: the one that ends the segment."""
+    m = K.Mat('dark crag' if dark else 'crag'); p = m.objco(); k = 1; a = m.n('RGBToBW'); m.link(m.mix(.5, m.tex('aerial_rocks_02', 'Diffuse', p, 1.1 * k), m.tex('aerial_rocks_02', 'Diffuse', p, .37 * k)), a.inputs[0]); g = m.math('POWER', m.mul(a.outputs[0], 3.6), 1.6)
+    c = m.mix(m.ramp(m.noise(p, 1.9, 7, .65), .35, .68), *(((.036, .021, .011), (.080, .049, .027)) if dark else ((.060, .040, .026), (.135, .092, .060)))); c = m.mix(1.0, c, m.mix(m.math('MINIMUM', g, 1.0), (.45, .43, .40), (1.5, 1.45, 1.4)), 'MULTIPLY')
     e = m.ramp(m.noise(p, 1.3, 6, .7), .55, .66); c = m.mix(m.mul(e, .7), c, (.060, .034, .018)); c = m.mix(m.mul(m.ramp(m.at('crack'), .15, .8), .8), c, (.020, .013, .009))
     m.bump(m.add(m.tex('aerial_rocks_02', 'Displacement', p, 1.1 * k), m.mul(m.tex('aerial_rocks_02', 'Displacement', p, .37 * k), .5), m.mul(m.noise(p, 11, 8, .72), .7)), 1.0, .06); return m.done(c, .88)
 
@@ -266,7 +268,7 @@ def shadow(K, W):
     P.ship(K, c, FLAG, SEA_C, 'sail', flag=True, tilt=lambda t: 25 + 9 * _bump(t) * math.sin(6 * (t - HIT[0])), oars=lambda t: (1 - .9 * _bump(t) , 0, .35 * _bump(t)), trim=lambda t: .24 * _kick(t), heel=lambda t: .20 * _kick(t - .12))
     for k in AWAY: P.ship(K, c, k, SEA_C, 'sail', tilt=22)
     B.giant(K, c, pose, 55, stand, broad=1.3, bulk=1.42, locks=190, dress=.17, seed=3)
-    mt = rock_mat(K); n = 5 if K.SMALL else 7; one, two = K.obj('rock 1', boulder(K, 'crag', 5, mt, 5 if K.SMALL else 6), c, s=(8.8, 7.6, 7.2)), K.obj('rock 2', boulder(K, 'crag 2', 11, mt, n + 1 - (n == 7)), c, s=8.35)
+    mt = rock_mat(K); n = 5 if K.SMALL else 7; one, two = K.obj('rock 1', boulder(K, 'crag', 5, mt, 5 if K.SMALL else 6), c, s=(8.8, 7.6, 7.2)), K.obj('rock 2', boulder(K, 'crag 2', 11, rock_mat(K, True), n + 1 - (n == 7)), c, s=8.08)
     r = K.rng(9); clods = []; soil = K.plain('soil', (.085, .052, .030), 1); lumps = [boulder(K, 'clod', 40 + i, soil, 2) for i in range(4)]
     for i in range(70): d = r.normal(0, 1, 3); d /= np.linalg.norm(d); clods.append((K.obj('clod', lumps[i % 4], c), .12 + .45 * r.random() ** 3, d, r.uniform(0, .45), r.uniform(.6, 2.6), r.uniform(-6, 6, 3)))
 
@@ -315,7 +317,7 @@ def sparks():
 
 
 # ------------------------------------------------------------------ grade, fades, bridge
-GRADES = {0: dict(exposure=1.25, shadows=(0, .002, .004), saturation=1.08, vignette=.26), 1: dict(exposure=B.exposure, shutter=lambda t: .12 + .22 * float(smooth(128 / F, 146 / F, t))), 2: dict(exposure=1.15, shadows=(0, .002, .005), saturation=1.04, vignette=.26, near=125)}
+GRADES = {0: dict(exposure=1.25, shadows=(0, .002, .004), saturation=1.08, vignette=.26), 1: dict(exposure=B.exposure, shutter=lambda t: .12 + .22 * float(smooth(128 / F, 146 / F, t))), 2: dict(exposure=1.24, shadows=(0, .002, .005), saturation=1.04, vignette=.26, near=125)}
 FADES = [(156.5 / F, 159.5 / F, 1, 0, (1, 1, 1)), (160.3 / F, 167 / F, 0, 1, (1, 1, 1))]
 PALE, CREAM = np.array([225, 230, 235], np.float32) / 255, np.array([1.0, .968, .905], np.float32)
 LAST1 = np.array([1.94, 439.1, 50.4, 76.8, 2.5, 26.0])                                                      # segment 1's camera in that frame

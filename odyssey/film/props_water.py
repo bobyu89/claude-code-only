@@ -228,5 +228,5 @@ class burst:
         a = t - s.t0; s.ob.hide_render = not -.01 < a < 6
         if s.ob.hide_render: return
         u = np.maximum(a - s.D, 0)[:, None]; k = .32; e = (1 - np.exp(-k * u)) / k; v = s.V * np.exp(-k * u) - np.array([0, 0, s.g]) * u; p = s.o + s.P + s.V * e - np.array([0, 0, s.g / 2]) * u * u        # drag, gravity
-        w = np.linalg.norm(v, axis=1)[:, None]; d = v / np.maximum(w, 1e-3); size = s.R[:, None] * (.55 + .75 * np.minimum(u / .25, 1)) * np.exp(-.40 * u) * (u > 0) * (p[:, 2:] > -.4)       # torn smaller as it flies
+        w = np.linalg.norm(v, axis=1)[:, None]; d = v / np.maximum(w, 1e-3); size = s.R[:, None] * (.55 + .75 * np.minimum(u / .25, 1)) * np.exp(-.40 * u) * float(np.clip((1.70 - a) / .5, 0, 1)) * (u > 0) * (p[:, 2:] > -.4)       # torn smaller as it flies
         X = s.S * size[:, None]; X = X + d[:, None] * ((X @ d[..., None]) * np.minimum(w * .020 / np.maximum(size, .05), 3.5)[:, None]); K.move(s.me, (p[:, None] + X).reshape(-1, 3))                 # drawn out along the path, as a shutter would

@@ -10,7 +10,7 @@ import OpenImageIO as oiio
 import cam, seg
 from compose import pixels, resize
 
-SHAPES = dict(ball=0, slab=1, mist=2, ring=3, crown=4, column=5); FIRE = (1.0, .36, .085)
+SHAPES = dict(ball=0, slab=1, mist=2, ring=3, crown=4, column=5, storm=6); FIRE = (1.0, .36, .085)
 
 
 def scene(M, i, heat, w, h):

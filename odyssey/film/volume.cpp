@@ -5,7 +5,7 @@
 #include "../cpp/volume.cpp"
 #undef main
 #include <sstream>
-enum { BALL, SLAB, MIST, RING, CROWN, COLUMN };
+enum { BALL, SLAB, MIST, RING, CROWN, COLUMN, STORM };
 struct Puff { int shape; V3 c, r; float co, si, dens, s, lo, hi; V3 off, alb, em; float spin, twist, soft, shade, step, zlo, zhi, ext; };
 struct Light { V3 p, c; float r2; };
 struct Flame { const uint8_t* d; V3 o; float cell, co, si, k; int mir; float gain, soot; };
@@ -16,16 +16,18 @@ static float mask(const Puff& u, V3 q, float r) {   // q in units of the radii
     case MIST: return r < 1 ? (1 - sstep(.6f, 1.f, r)) * expf(-std::max(0.f, q.z)) : 0;
     case RING: { float d = (r - 1) / u.soft; return expf(-d * d - q.z * q.z); }
     case CROWN: { if (q.z < 0) return 0; float w = (r - (.38f + .55f * sqrtf(q.z))) / (u.soft * (.55f + .6f * q.z)); return expf(-w * w) * (1 - sstep(.45f, 1.1f, q.z)) + .8f * expf(-r * r * 5 - q.z * 5); }
+    case STORM: return sstep(1 - u.soft * .35f, 1 + u.soft, r) * (1 - sstep(.80f, 1.f, r / u.ext)) * sstep(-1.f, -.6f, q.z);      // cloud deck with a clear eye of radius 1; dens() shapes its top
     default: { float w = r / (.55f + .45f * q.z * q.z); return w < 1 ? (1 - sstep(.3f, 1.f, w)) * sstep(-1.f, -.9f, q.z) * (1 - sstep(.8f, 1.f, q.z)) : 0; }
   }
 }
 static float dens(const Puff& u, V3 p, bool fine) {
   float x = p.x - u.c.x, y = p.y - u.c.y, z = p.z - u.c.z; V3 q{(x * u.co + y * u.si) / u.r.x, (-x * u.si + y * u.co) / u.r.y, z / u.r.z}; float r = std::sqrt(q.x * q.x + q.y * q.y), m = mask(u, q, r); if (m < .004f) return 0;
   if (u.spin != 0 || u.twist != 0) { float a = u.spin + u.twist * logf(r + .12f), c = cosf(a), s = sinf(a), X = x * c - y * s; y = x * s + y * c; x = X; }
+  if (u.shape == STORM) { float k = .5f + .5f * cosf(2 * atan2f(y, x)), t = .40f + .60f * std::max(k * k, sstep(1.45f, 1.02f, r)); m *= (1 - sstep(t * .55f, t, .5f * (q.z + 1))) * (.70f + .30f * k); if (m < .004f) return 0; }      // two arms wound by twist, highest at the wall of the eye
   if (u.shape == CROWN) { float a = atan2f(y, x); x = a * u.r.x * .8f; y = r * u.r.x * .35f; z *= .35f; }          // fingers of water
   float a = (x - u.off.x) * u.s, b = (y - u.off.y) * u.s, c = (z - u.off.z) * u.s, w = noise(a * .5f + .3f, b * .5f, c * .5f);
   float d = noise(a + .22f * w, b + .3f * w, c - .2f * w) + .42f * noise(a * 3.1f + .2f, b * 3.1f, c * 3.1f); if (fine) d += .2f * noise(a * 9.3f, b * 9.3f + .4f, c * 9.3f);
-  if (u.shape == BALL || u.shape == SLAB) d -= (1 - m) * .35f;                                                          // billows eat into the outline
+  if (u.shape == BALL || u.shape == SLAB || u.shape == STORM) d -= (1 - m) * .35f;                                                          // billows eat into the outline
   return std::min(1.f, m * 1.6f) * sstep(u.lo, u.hi, d) * u.dens;
 }
 int main(int argc, char** argv) {
@@ -40,8 +42,8 @@ int main(int argc, char** argv) {
       else if (k == "light") { Light l; l.p = v3(s); l.c = v3(s); s >> l.r2; l.r2 *= l.r2; Ls.push_back(l); }
       else if (k == "fire") { int f; Flame q; float size; s >> f; q.o = v3(s); s >> size >> q.mir >> q.k >> q.co >> q.si >> q.gain >> q.soot; if (vol.empty()) { std::cerr << "no fire volumes in " << fd << "\n"; return 1; } q.d = vol[f % vol.size()]; q.cell = size / NX; I.push_back(q); }
       else if (k == "puff") { Puff u; float yaw; s >> u.shape; u.c = v3(s); u.r = v3(s); s >> yaw >> u.dens >> u.s >> u.lo >> u.hi; u.off = v3(s); u.alb = v3(s); u.em = v3(s); s >> u.spin >> u.twist >> u.soft >> u.shade; u.co = cosf(yaw); u.si = sinf(yaw); u.s = 1 / (4 * u.s);
-        float m = std::min({u.r.x, u.r.y, u.r.z}); u.step = std::min(12.f, std::max(.3f, (u.shape == RING || u.shape == CROWN ? .5f * u.soft : .10f) * m)); if (u.shape == MIST) u.step = std::max(1.f, .3f * u.r.z);
-        u.zlo = u.shape == MIST ? -.3f : u.shape == CROWN ? 0 : u.shape == RING ? -2 : -1; u.zhi = u.shape == MIST ? 3.5f : u.shape == CROWN ? 1.1f : u.shape == RING ? 2 : 1; u.ext = u.shape == RING ? 1 + 2.2f * u.soft : u.shape == CROWN ? 1.35f : 1; P.push_back(u); } }
+        float m = std::min({u.r.x, u.r.y, u.r.z}); u.step = std::min(12.f, std::max(.3f, (u.shape == RING || u.shape == CROWN ? .5f * u.soft : .10f) * m)); if (u.shape == MIST) u.step = std::max(1.f, .3f * u.r.z); if (u.shape == STORM) u.step = std::max(1.f, .13f * u.r.z); if (u.shape == COLUMN) u.step = std::min(1.f, std::max(.05f, .11f * m));
+        u.zlo = u.shape == MIST ? -.3f : u.shape == CROWN ? 0 : u.shape == RING ? -2 : -1; u.zhi = u.shape == MIST ? 3.5f : u.shape == CROWN ? 1.1f : u.shape == RING ? 2 : 1; u.ext = u.shape == STORM ? 6 : u.shape == RING ? 1 + 2.2f * u.soft : u.shape == CROWN ? 1.35f : 1; P.push_back(u); } }
     W /= ds; H /= ds; std::vector<float> dep((size_t)W * H * ds * ds, 1e6f); { FILE* f = fopen((dir + "/depth/" + id + ".f32").c_str(), "rb"); if (!f || fread(dep.data(), 4, dep.size(), f) != dep.size()) std::cerr << "no depth for " << id << "\n"; if (f) fclose(f); }
     const V3 MOON{.040f, .052f, .072f}, FIRE{1.0f, .36f, .085f}; const float tx = sensor / 2 / lens, ty = tx * H / W; const int seed = atoi(id.c_str()); std::vector<float> out((size_t)W * H * 4);
     auto lit = [&](V3 p) { V3 s{0, 0, 0}; for (auto& l : Ls) { float x = p.x - l.p.x, y = p.y - l.p.y, z = p.z - l.p.z; s = s + l.c * (l.r2 / (x * x + y * y + z * z + .35f * l.r2)); } return s; };
@@ -54,10 +56,11 @@ int main(int argc, char** argv) {
         float a = 0, b = tm; clip(lo.x, ld.x, 0, NX - 1.02f, a, b); clip(lo.y, ld.y, 0, NY - 1.02f, a, b); clip(lo.z, ld.z, 0, NZ - 1.02f, a, b); if (a < b && ns < 40) sg[ns++] = {0, n, lo, ld, a, b, std::max(.22f, std::min(1.25f, 4.5f * q.cell))}; }
       for (int n = 0; n < (int)P.size(); n++) { auto& u = P[n]; V3 r{o.x - u.c.x, o.y - u.c.y, o.z - u.c.z}; V3 lo{(r.x * u.co + r.y * u.si) / u.r.x, (-r.x * u.si + r.y * u.co) / u.r.y, r.z / u.r.z}, ld{(d.x * u.co + d.y * u.si) / u.r.x, (-d.x * u.si + d.y * u.co) / u.r.y, d.z / u.r.z};
         float a = 0, b = tm; clip(lo.x, ld.x, -u.ext, u.ext, a, b); clip(lo.y, ld.y, -u.ext, u.ext, a, b); clip(lo.z, ld.z, u.zlo, u.zhi, a, b); if (a < b && ns < 40) sg[ns++] = {1, n, lo, ld, a, b, std::max(u.step, (b - a) / 90)}; }
-      float tr = 1, s = U(rg) * 1.4f; V3 L{0, 0, 0}; if (!ns && hz0 <= 0) { float* q = &out[((size_t)j * W + i) * 4]; q[0] = q[1] = q[2] = 0; q[3] = 1; continue; }
+      float jit = 1.4f; for (int c = 0; c < ns; c++) if (sg[c].kind && P[sg[c].n].shape == COLUMN) jit = std::min(jit, 2 * sg[c].st);       // jets that pass close to the lens: no grain
+      float tr = 1, s = U(rg) * jit; V3 L{0, 0, 0}; if (!ns && hz0 <= 0) { float* q = &out[((size_t)j * W + i) * 4]; q[0] = q[1] = q[2] = 0; q[3] = 1; continue; }
       while (s < tm && tr > .012f) {
         bool in = false; float nxt = tm, st = 12; for (int c = 0; c < ns; c++) { if (s >= sg[c].a && s < sg[c].b) { in = true; st = std::min(st, sg[c].st); } else if (s < sg[c].a) nxt = std::min(nxt, sg[c].a); }
-        if (!in) { if (hz0 <= 0) { if (nxt >= tm) break; s = nxt + U(rg) * .8f; continue; } st = std::min(std::max(6.f, .06f * s), std::max(.4f, nxt - s + .02f)); } st = std::min(st * (.85f + .3f * U(rg)), std::max(.05f, tm - s)); V3 p = o + d * s;
+        if (!in) { if (hz0 <= 0) { if (nxt >= tm) break; s = nxt + U(rg) * std::min(.8f, jit); continue; } st = std::min(std::max(6.f, .06f * s), std::max(.4f, nxt - s + .02f)); } st = std::min(st * (.85f + .3f * U(rg)), std::max(.05f, tm - s)); V3 p = o + d * s;
         float sig = 0; V3 em{0, 0, 0}, sc{0, 0, 0}, G{0, 0, 0}; bool gl = false; auto glow = [&]() { if (!gl) { G = lit(p); gl = true; } return G; };
         float wx = 0, wy = 0; bool warp = false;
         for (int c = 0; c < ns; c++) { auto& g = sg[c]; if (s < g.a || s >= g.b) continue;
