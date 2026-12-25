@@ -349,7 +349,7 @@ class ship:
         s.K, s.c, s.t, s.sea, s.kind, s.tilt, s.oars, s.absent, s.lampf, s.bound, s.breaks, s.heel, s.trim, s.sink = K, c, track, sea, kind, tilt, oars, absent, lamp, bound, breaks, heel, trim, sink
         sd = s.seed = track.seed if seed is None else seed; stripes = np.random.default_rng(sd + 77).random() > .38 if stripes is None else stripes; tint = ((sd * .6180339) % 1, 0, 0, 1)
         track.hollow = lambda t: kind != 'ribs' and (breaks is None or t < breaks)      # Sea.frame keeps the waves out of the open hull
-        s.spread, s.roll, s.settle = (lambda u: 3.2 * (1 - math.exp(-1.3 * u))), (lambda u: 46 * float(smooth(0, 1.9, u))), (lambda u: 1.5 * float(smooth(0, 45 / 24, u)))
+        s.spread, s.roll, s.settle = (lambda u: 3.2 * (1 - math.exp(-1.3 * u))), (lambda u: 46 * float(smooth(0, 1.9, u))), (lambda u: 1.5 * float(smooth(0, 45 / 24, u))); s.turn = 9 + 5 * math.sin(s.seed)          # apart (m), over, down (m), swing
         _materials(K); S = [*SLOTS]; S[CLOTH] = 'ps flag' if flag else 'ps cloth' if stripes else 'ps plain'; rigged = kind in ('sail', 'nostay', 'furled'); s.all = []
 
         def put(name, m, parent=None, loc=(0, 0, 0), group=None):
@@ -403,7 +403,7 @@ class ship:
         s.o.location = (x, y, float(h.mean()) * .85 - .05 - s._v(s.sink, t)); s.o.rotation_euler = (math.atan2(h[0] - h[1], 18 * k.s) * .8 + s._v(s.trim, t), math.atan2(h[4] - h[5], 7 * k.s) * .55 + s._v(s.heel, t), a)
         if torn:
             u = t - s.breaks; d, r, z = s.spread(u), math.radians(s.roll(u)), s.settle(u); q = float(smooth(0, 1.4, u)); b = .03 * math.sin(1.3 * u + s.seed)
-            for e, g in zip(s.halves, (-1, 1)): e.location = (g * .5 * q + (.4 * math.sin(s.seed * 2.1 + g)) * q, g * d * .5, -z); e.rotation_euler = (math.radians(11) * q * g + b, r * (1 if g < 0 else -.8), math.radians(9 + 5 * math.sin(s.seed)) * q * -g)
+            for e, g in zip(s.halves, (-1, 1)): e.location = (g * .5 * q + (.4 * math.sin(s.seed * 2.1 + g)) * q, g * d * .5, -z); e.rotation_euler = (math.radians(11) * q * g + b, r * (1 if g < 0 else -.8), math.radians(s.turn) * q * -g)
             if s.fall: s.fall.rotation_euler = (math.radians(84) * float(smooth(0, .8, u)) ** 1.6, 0, math.radians(14 * math.sin(s.seed * 1.7 + 1)) * q)
             return
         if s.kind == 'ribs': return

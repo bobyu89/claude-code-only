@@ -253,8 +253,9 @@ def build_b(K, W):
     W.shoal(c, SEA_B, basin, shallow=mix((.185, .400, .325), (.013, .052, .056)), deep=mix((.008, .062, .070), (.013, .052, .056)), mottle=1.0, caustics=.24, weed=.62); P.rock(K, c, H, path=trodden); pasture(K, c)
     for i, k in enumerate(SHIPS):
         s = P.ship(K, c, k, SEA_B, 'awning' if i in (1, 3, 5, 6, 8, 10) else 'furled', oars='shipped', crew='row' if i % 2 else True, brace=90, hoist=3.4, breaks=LOST[i], heel=lambda t, i=i: jolt(i, t)[0] * .55, trim=lambda t, i=i: jolt(i, t)[1] * .6)
+        s.spread, s.roll, s.settle, s.turn = (lambda u: 5.2 * (1 - math.exp(-1.9 * u))), (lambda u, i=i: (58 + 14 * math.sin(i * 2.1)) * S_(0, 1.2, u)), (lambda u: 1.8 * S_(.1, 1.9, u)), (17, 26, 13, 22, 19, 28)[i % 6] * (1 if i % 2 else -1)          # so few seconds: she must be seen to break
         for o in s.all: o.color = (o.color[0], (i * .37 + .15) % 1, (i * .618) % 1, 1)
-        x, y, _ = BERTH[i]; K.flotsam(c, SEA_B, x, y, LOST[i], 26, 9, seed=60 + i)
+        x, y, _ = BERTH[i]; K.flotsam(c, SEA_B, x, y, LOST[i], 44, 9, seed=60 + i)
     P.ship(K, c, FLAG_B, SEA_B, 'furled', flag=True, brace=90, hoist=3.4, oars=lambda t: (S_(170 / F, 178 / F, t), 1 - S_(160 / F, 170 / F, t), 0))
     q = K.Mat('dusty skin'); p = q.objco(); n = q.noise(p, .9, 7, .7); q.bump(n, .8, .12); skin = q.done(q.mix(q.ramp(n, .36, .62), (.20, .135, .085), (.47, .39, .30)), .9); cloth = B.hide_mat(K, 22); mt = K.mat('ps block'); G = []
     for g in range(11): G.append(B.giant(K, c, lambda t, g=g: mood(g, t), float(TALL[g]), lambda t, g=g: tuple(feet(g, t)), lambda t, g=g: 55 * math.sin(g * 4.1) * (1 - S_(RISE[g] - 2, RISE[g] + 5, t * F)), skin=skin, bulk=1.12, broad=1.0, voxel=64 if K.SMALL else 90, cloth=cloth, seed=20 + g, locks=30, dress=.085))
@@ -423,7 +424,7 @@ def volumes(shot, t):
     if shot == 1:
         for q in SPLASHES:                                    # mist round the thrown water, blown north, then gone
             a = t - q.t
-            if 0 <= a < 2.6: Q.append(dict(shape='ball', at=(q.x, q.y + 2.5 * a, 2.5 + 6 * min(a, 1)), size=(5.5 + 7 * a, 6.5 + 9 * a, 4 + 6 * min(a, 1)), density=.62 * math.exp(-1.7 * a) * S_(0, .06, a), scale=4.5, cover=(-.02, .55), drift=(1, 3, 3), color=(1, 1, 1), shade=.35, soft=.7, seed=int(q.t * 24)))
+            if 0 <= a < 2.6: Q.append(dict(shape='ball', at=(q.x, q.y + 2.5 * a, 2.5 + 6 * min(a, 1)), size=(5.5 + 7 * a, 6.5 + 9 * a, 4 + 6 * min(a, 1)), density=.80 * math.exp(-2.9 * a) * S_(0, .06, a), scale=4.5, cover=(-.02, .55), drift=(1, 3, 3), color=(1, 1, 1), shade=.35, soft=.7, seed=int(q.t * 24)))
         for x, y, R in HUTS[::2]:                             # smoke of the giants' hearths
             for i in range(5): u = (t * .22 + i / 5) % 1; Q.append(dict(shape='ball', at=(x + 5 * u, y + 34 * u, 45 + R + 26 * u), size=(1.6 + 7 * u,) * 2 + (1.6 + 5 * u,), density=.20 * (1 - u) ** 1.5 * S_(0, .1, u), scale=2 + 5 * u, cover=(0, .6), drift=(1, 7, 5), color=(.80, .82, .86), shade=.4, seed=i))
         return dict(puffs=Q, sun=dict(az=SUN_B[0], el=SUN_B[1], color=tuple(1.35 * (1 - .9 * dusk(t)) * q for q in (1, .97, .92))), sky=(.16, .20, .24))
