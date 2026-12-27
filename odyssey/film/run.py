@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python run.py -- SEGMENT               1920x1080      (SEGMENT: 2 .. 6, or demo)
     blender --background --factory-startup --python run.py -- SEGMENT --preview     quick 960x540 draft
-    options: --work DIR   --assets DIR   --frames 0:48   --spp 12
+    options: --work DIR   --assets DIR   --frames 0:48   --spp 12   --device auto|gpu|cpu (auto: the graphics card, or the processor if there is none)
 
 Stages: textures -> render -> composite -> MP4. Ctrl+C stops at once; the same command carries on where it stopped.
 WORK (default film/work/<segment>) must hold what make.sh prepared: vol/, sparks/, heat.txt, dolphin.png; score.wav if there is one.
@@ -19,7 +19,7 @@ CTRL_C = 'import signal; signal.signal(signal.SIGINT, signal.SIG_DFL)'
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 ap = argparse.ArgumentParser(prog='run.py'); ap.add_argument('segment'); ap.add_argument('--preview', action='store_true'); ap.add_argument('--work'); ap.add_argument('--assets', default=os.path.join(HERE, '..', 'assets'))
-ap.add_argument('--frames', help='first:last+1 film frames of the segment'); ap.add_argument('--spp', type=int); ap.add_argument('--no-data', action='store_true', help='go on without volumes and sparks')
+ap.add_argument('--frames', help='first:last+1 film frames of the segment'); ap.add_argument('--spp', type=int); ap.add_argument('--device', default='auto', choices=('auto', 'gpu', 'cpu')); ap.add_argument('--no-data', action='store_true', help='go on without volumes and sparks')
 A = ap.parse_args(seg.argv()); NAME = seg.name(A.segment); M = seg.load(A.segment); C = M.CUT
 W, ASSETS = os.path.abspath(A.work or os.path.join(HERE, 'work', NAME)), os.path.abspath(A.assets); LOG = os.path.join(W, 'log.txt'); path = lambda *p: os.path.join(W, *p)
 TAG, FINAL = ('preview', 'final_preview') if A.preview else ('beauty', 'final'); MP4 = path(f'{NAME}{"_preview" if A.preview else ""}.mp4')
@@ -62,15 +62,17 @@ def render():
         for q in glob.glob(path(f'sea_{TAG}_*')) + glob.glob(path(TAG, '*_tmp*.exr')):       # left behind by an interrupted run
             try: os.remove(q)
             except OSError: pass
-        say(f'2/4 render: {len(todo)} of {len(IDS)} pictures to go'); t0 = time.time(); done = [0]; todo.sort(key=lambda i: (next(k for k, s in enumerate((8, 4, 2, 1)) if i % s == 0), i))
+        say(f'2/4 render: {len(todo)} of {len(IDS)} pictures to go'); t0 = time.time(); done, card = [0], [False]; todo.sort(key=lambda i: (next(k for k, s in enumerate((8, 4, 2, 1)) if i % s == 0), i))
 
         def seen(s):
+            if s.startswith('DEVICE'): print('    ' + s[7:].strip(), flush=True); card[0] |= s.startswith('DEVICE graphics')
             m = re.match(r'FRAME (\d+) .*render ([\d.]+)s', s)
             if m: done[0] += 1; print(f'    picture {m[1]}: {m[2]}s   {len(IDS) - len(todo) + done[0]}/{len(IDS)}   about {hms((time.time() - t0) / done[0] * (len(todo) - done[0]))} left', flush=True)
-        code, tail = follow(start('render.py', A.segment, W, ASSETS, *QUALITY, '--tag', TAG, '--ids', ','.join(map(str, todo))), seen)
+        code, tail = follow(start('render.py', A.segment, W, ASSETS, *QUALITY, '--device', A.device, '--tag', TAG, '--ids', ','.join(map(str, todo))), seen)
         if code == 0 and not missing(TAG, '.exr', IDS): return
         if not done[0]: break
         say(f'    render stopped early (exit code {code}), starting it again')
+    if card[0]: tail += '\nThe graphics card failed. Close other programs that use it and start the same command again, or add  --device cpu  to go on with the processor (finished pictures are kept).'
     fail('2/4 render', tail)
 
 
